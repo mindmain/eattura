@@ -239,6 +239,7 @@ describe("InvoiceDetailComponent rejection handling", () => {
       stato: "sent",
       activePecFilename: "ITSPNNCI93R07C351G_74660.xml",
       sdiFilename: "ITSPNNCI93R07C351G_74660.xml",
+      pecAcceptedAt: "27/11/2026 11:21:23",
       pecDeliveredToSdiAt: "27/11/2026 11:21:25",
       pecSdiRecipient: "sdi48@pec.fatturapa.it",
     });
@@ -246,6 +247,9 @@ describe("InvoiceDetailComponent rejection handling", () => {
     const { fixture, component, syncPec, getInvoice } = await setup(sent);
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain("Busta PEC consegnata al Sistema di Interscambio");
+    expect(text).toContain("PEC Accettazione");
+    expect(text).toContain("27/11/2026 11:21:23");
+    expect(text).toContain("PEC Consegna SdI");
     expect(text).toContain("sdi48@pec.fatturapa.it");
     expect(text).toContain("27/11/2026 11:21:25");
     expect(text).toContain("Ricevuta di Consegna (RC)");

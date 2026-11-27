@@ -443,8 +443,8 @@
 
       <!-- Attached Dossier Receipts List -->
       <div class="dossier-receipts mt-2">
-        <h4 class="text-sm font-semibold">Ricevute e Notifiche Ufficiali nel Fascicolo</h4>
-        @if ((inv.notifications || []).length > 0) {
+        <h4 class="text-sm font-semibold">Storico Ricevute PEC e Notifiche SDI nel Fascicolo</h4>
+        @if (inv.pecAcceptedAt || inv.pecDeliveredToSdiAt || (inv.notifications || []).length > 0) {
           <table class="table receipts-table mt-1">
             <thead>
               <tr>
@@ -457,6 +457,41 @@
               </tr>
             </thead>
             <tbody>
+              @if (inv.pecAcceptedAt) {
+                <tr>
+                  <td>
+                    <span class="badge badge-sdi-pec">PEC Accettazione</span>
+                  </td>
+                  <td>—</td>
+                  <td class="mono text-xs">{{ inv.activePecFilename || sdiXmlFilename() }}</td>
+                  <td>{{ inv.pecAcceptedAt }}</td>
+                  <td>
+                    <span class="text-xs text-muted">Presa in carico dal gestore PEC per l'invio allo SdI (<code>daticert.xml</code>)</span>
+                  </td>
+                  <td class="text-right">
+                    <span class="text-xs text-muted">Trasporto PEC</span>
+                  </td>
+                </tr>
+              }
+              @if (inv.pecDeliveredToSdiAt) {
+                <tr>
+                  <td>
+                    <span class="badge badge-sdi-pec">PEC Consegna SdI</span>
+                  </td>
+                  <td>—</td>
+                  <td class="mono text-xs">{{ inv.activePecFilename || sdiXmlFilename() }}</td>
+                  <td>{{ inv.pecDeliveredToSdiAt }}</td>
+                  <td>
+                    @if (inv.pecSdiRecipient) {
+                      <span class="text-xs">Casella SdI: <code>{{ inv.pecSdiRecipient }}</code></span>
+                    }
+                    <span class="text-xs text-muted block">Busta PEC consegnata al server SdI (in attesa dell'esito dei controlli AdE)</span>
+                  </td>
+                  <td class="text-right">
+                    <span class="text-xs text-muted">Trasporto PEC</span>
+                  </td>
+                </tr>
+              }
               @for (r of inv.notifications; track r.id) {
                 <tr>
                   <td>
@@ -487,7 +522,7 @@
             </tbody>
           </table>
         } @else {
-          <p class="text-muted text-xs p-1">Nessuna ricevuta SDI ancora archiviata nel fascicolo di questa fattura.</p>
+          <p class="text-muted text-xs p-1">Nessuna ricevuta PEC o notifica SDI ancora archiviata nel fascicolo di questa fattura.</p>
         }
       </div>
     </section>

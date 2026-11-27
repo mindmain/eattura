@@ -386,6 +386,11 @@
   color: white;
 }
 
+.badge-sdi-pec {
+  background: #3b82f6;
+  color: white;
+}
+
 /* Modal */
 .receipt-modal-backdrop {
   position: fixed;
