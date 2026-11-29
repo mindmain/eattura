@@ -1,13 +1,21 @@
 <div class="invoice-list">
+  <h1 class="sr-only">Fatture</h1>
   <div class="page-header">
-    <h1>Fatture</h1>
     <div class="actions">
-      <a routerLink="/invoices/new" class="btn-primary">Nuova Fattura</a>
-      <button class="btn-secondary" (click)="importXml()">Importa XML</button>
-      <button class="btn-secondary" (click)="importFolder()" [disabled]="importing()">
+      <a routerLink="/invoices/new" class="btn-primary btn-with-icon">
+        <lucide-icon [img]="icons.Plus" [size]="16" aria-hidden="true" />
+        Nuova fattura
+      </a>
+      <button type="button" class="btn-secondary btn-with-icon" (click)="importXml()">
+        <lucide-icon [img]="icons.FileUp" [size]="16" aria-hidden="true" />
+        Importa XML
+      </button>
+      <button type="button" class="btn-secondary btn-with-icon" (click)="importFolder()" [disabled]="importing()">
+        <lucide-icon [img]="icons.FolderOpen" [size]="16" aria-hidden="true" />
         {{ importing() ? "Importazione..." : "Importa Cartella" }}
       </button>
-      <button class="btn-secondary" (click)="syncPec()" [disabled]="syncing() || pecSyncStatus()?.inProgress">
+      <button type="button" class="btn-secondary btn-with-icon" (click)="syncPec()" [disabled]="syncing() || pecSyncStatus()?.inProgress">
+        <lucide-icon [img]="icons.RefreshCw" [size]="16" aria-hidden="true" />
         {{ syncing() || pecSyncStatus()?.inProgress ? "Sincronizzazione..." : "Sincronizza PEC" }}
       </button>
     </div>
@@ -118,7 +126,7 @@
       @for (inv of filteredInvoices(); track inv.id) {
         <tr>
           <td class="invoice-number">
-            <a (click)="navigateToDetail(inv.id)" class="link">{{ inv.numero }}</a>
+            <a [routerLink]="['/invoices', inv.id]" queryParamsHandling="preserve" class="link">{{ inv.numero }}</a>
             @if (inv.taxIdErrors?.length || inv.isSigned || inv.isAutofattura || inv.isPa || inv.isSplitPayment) {
               <div class="invoice-number-badges">
                 @if (inv.taxIdErrors?.length) {
@@ -202,10 +210,19 @@
             }
           </td>
           <td class="text-right actions-cell">
-            <button class="btn-secondary btn-sm" (click)="navigateToDetail(inv.id)">Dettaglio</button>
+            <a class="btn-secondary btn-icon" [routerLink]="['/invoices', inv.id]" queryParamsHandling="preserve"
+              [attr.aria-label]="'Apri fattura ' + inv.numero" title="Apri fattura">
+              <lucide-icon [img]="icons.Eye" [size]="16" aria-hidden="true" />
+            </a>
             @if (inv.stato === "draft") {
-              <button class="btn-secondary btn-sm" (click)="navigateToEdit(inv.id)">Modifica</button>
-              <button class="btn-danger btn-sm" (click)="deleteInvoice(inv, $event)">Elimina</button>
+              <a class="btn-secondary btn-icon" [routerLink]="['/invoices', inv.id, 'edit']"
+                [attr.aria-label]="'Modifica fattura ' + inv.numero" title="Modifica">
+                <lucide-icon [img]="icons.Pencil" [size]="16" aria-hidden="true" />
+              </a>
+              <button type="button" class="btn-danger btn-icon" (click)="deleteInvoice(inv, $event)"
+                [attr.aria-label]="'Elimina fattura ' + inv.numero" title="Elimina">
+                <lucide-icon [img]="icons.Trash2" [size]="16" aria-hidden="true" />
+              </button>
             }
           </td>
         </tr>

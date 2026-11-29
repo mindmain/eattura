@@ -8,6 +8,9 @@ import {
   signal,
 } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
+import { ArrowLeft, Braces, Download, FileText, LayoutTemplate, LucideAngularModule, Pencil, X } from "lucide-angular";
+import formatXml from "xml-formatter";
+import { BreadcrumbService } from "../../../core/services/breadcrumb.service";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { InvoiceStore } from "../../../core/stores/invoice.store";
 import { NotificationService } from "../../../core/services/notification.service";
@@ -30,6 +33,7 @@ import type {
   standalone: true,
   imports: [
     RouterLink,
+    LucideAngularModule,
     TipoDocumentoPipe,
     InvoiceStatusPipe,
     AppCurrencyPipe,
@@ -46,6 +50,8 @@ export class InvoiceDetailComponent {
   private readonly fileDialog = inject(FileDialogService);
   private router = inject(Router);
   private notify = inject(NotificationService);
+  private readonly breadcrumb = inject(BreadcrumbService);
+  protected readonly icons = { ArrowLeft, Braces, Download, FileText, LayoutTemplate, Pencil, X };
 
   /** Router input binding via withComponentInputBinding */
   id = input<string>("");
@@ -56,9 +62,14 @@ export class InvoiceDetailComponent {
   syncingPec = signal(false);
   readonly documentBusy = signal(false);
   readonly documentPreview = signal<InvoiceDocument | null>(null);
+  protected readonly documentXmlPreview = computed(() => {
+    const preview = this.documentPreview();
+    return preview?.format === "xml" ? formatXmlPreview(preview.content) : "";
+  });
   showAdeView = signal(false);
   rectifying = signal(false);
   selectedReceipt = signal<SdiNotificationDetail | null>(null);
+  protected readonly receiptXmlPreview = computed(() => formatXmlPreview(this.selectedReceipt()?.rawXml ?? ""));
   generatingAutofattura = signal(false);
 
   isAutofattura = computed(() => {
@@ -164,6 +175,13 @@ export class InvoiceDetailComponent {
   readonly sdiPdfFilename = computed(() => `${this.sdiBaseFilename()}.pdf`);
 
   constructor() {
+    effect((onCleanup) => {
+      const invoice = this.invoice();
+      if (!invoice) return;
+      this.breadcrumb.invoice.set({ id: invoice.id, number: invoice.numero });
+      onCleanup(() => this.breadcrumb.invoice.set(null));
+    });
+
     effect((onCleanup) => {
       const invoiceId = this.id();
       // Refresh the open fascicolo when the background PEC sync completes.
@@ -320,20 +338,16 @@ export class InvoiceDetailComponent {
     }
   }
 
-  async downloadDocument(
-    format: InvoiceDocument["format"],
-    preview?: InvoiceDocument,
-  ): Promise<void> {
-    const invoice = this.invoice();
-    if (!invoice || this.documentBusy()) return;
+  async downloadDocument(preview: InvoiceDocument): Promise<void> {
+    if (this.documentBusy()) return;
     this.documentBusy.set(true);
+    const format = preview.format.toUpperCase();
     try {
-      const document = preview ?? await this.loadDocument(invoice, format);
-      if (await this.fileDialog.saveInvoiceDocument(document)) {
-        this.notify.success(`${format.toUpperCase()} salvato.`);
+      if (await this.fileDialog.saveInvoiceDocument(preview)) {
+        this.notify.success(`${format} salvato.`);
       }
     } catch {
-      this.notify.error(`Impossibile salvare il file ${format.toUpperCase()}.`);
+      this.notify.error(`Impossibile salvare il file ${format}.`);
     } finally {
       this.documentBusy.set(false);
     }
@@ -429,10 +443,6 @@ export class InvoiceDetailComponent {
     }
   }
 
-  printInvoice(): void {
-    window.print();
-  }
-
   async createAutofattura(tipo?: string): Promise<void> {
     const inv = this.invoice();
     if (!inv) return;
@@ -522,8 +532,13 @@ export class InvoiceDetailComponent {
       this.router.navigate(["/invoices", inv.id, "edit"]);
     }
   }
+}
 
-  goBack(): void {
-    this.router.navigate(["/invoices"]);
-  }
+function formatXmlPreview(xml: string): string {
+  return formatXml(xml, {
+    indentation: "  ",
+    lineSeparator: "\n",
+    collapseContent: true,
+    throwOnFailure: false,
+  });
 }

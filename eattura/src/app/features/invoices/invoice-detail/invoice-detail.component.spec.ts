@@ -106,6 +106,10 @@ describe("InvoiceDetailComponent rejection handling", () => {
     fixture.detectChanges();
     const dialog = fixture.nativeElement.querySelector("dialog") as HTMLDialogElement;
     dialog.showModal = () => { dialog.open = true; };
+    dialog.close = () => {
+      dialog.open = false;
+      dialog.dispatchEvent(new Event("close"));
+    };
     return {
       fixture,
       component: fixture.componentInstance,
@@ -202,9 +206,17 @@ describe("InvoiceDetailComponent rejection handling", () => {
       sdiFilename: "IT01234567897_9X2K1.xml",
     });
 
-    const { component, getXml, saveInvoiceDocument } = await setup(signedImport);
-    await component.downloadDocument("xml");
-    await component.downloadDocument("pdf");
+    const { fixture, component, getXml, saveInvoiceDocument } = await setup(signedImport);
+    const dialog = fixture.nativeElement.querySelector("dialog") as HTMLDialogElement;
+
+    for (const format of ["xml", "pdf"] as const) {
+      await component.previewDocument(format, dialog);
+      fixture.detectChanges();
+      dialog.querySelector<HTMLButtonElement>(".modal-footer .btn-primary")!.click();
+      await fixture.whenStable();
+      dialog.close();
+      fixture.detectChanges();
+    }
 
     expect(saveInvoiceDocument).toHaveBeenCalledWith(
       { filename: "IT01234567897_9X2K1.xml", format: "xml", content: await getXml.mock.results[0].value },
@@ -214,7 +226,7 @@ describe("InvoiceDetailComponent rejection handling", () => {
     );
   });
 
-  it("shows the draft XML as text and saves exactly what was previewed", async () => {
+  it("formats the XML preview as text and saves the original document", async () => {
     const draft = buildDetail({
       stato: "draft",
       numero: "2026/42",
@@ -230,11 +242,14 @@ describe("InvoiceDetailComponent rejection handling", () => {
     fixture.detectChanges();
 
     expect(dialog.open).toBe(true);
-    expect(dialog.querySelector(".document-xml")?.textContent).toBe(xml);
+    const xmlPreview = dialog.querySelector(".document-xml")?.textContent;
+    expect(xmlPreview).toContain("\n  <DatiTrasmissione>");
+    expect(xmlPreview).toContain("\n    <ProgressivoInvio>A1B2C</ProgressivoInvio>");
+    expect(dialog.querySelector(".modal-header .btn-primary")).toBeNull();
     expect(dialog.querySelector(".document-xml")?.children).toHaveLength(0);
 
     saveInvoiceDocument.mockResolvedValueOnce(false);
-    dialog.querySelector<HTMLButtonElement>(".btn-primary")?.click();
+    dialog.querySelector<HTMLButtonElement>(".modal-footer .btn-primary")!.click();
     await fixture.whenStable();
 
     expect(getXml).toHaveBeenCalledOnce();
@@ -243,6 +258,8 @@ describe("InvoiceDetailComponent rejection handling", () => {
     );
     expect(success).not.toHaveBeenCalled();
     expect(dialog.open).toBe(true);
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Chiudi anteprima"]')!.click();
+    expect(dialog.open).toBe(false);
   });
 
   it("saves the PDF bytes already loaded for the preview", async () => {
@@ -255,7 +272,9 @@ describe("InvoiceDetailComponent rejection handling", () => {
 
     expect(dialog.open).toBe(true);
     expect(preview?.format).toBe("pdf");
-    await component.downloadDocument("pdf", preview ?? undefined);
+    fixture.detectChanges();
+    dialog.querySelector<HTMLButtonElement>(".modal-footer .btn-primary")!.click();
+    await fixture.whenStable();
     expect(renderPdf).toHaveBeenCalledOnce();
     expect(saveInvoiceDocument).toHaveBeenCalledWith(
       { filename: "IT01234567897_A1B2C.pdf", format: "pdf", content: new Uint8Array([37, 80, 68, 70]) },

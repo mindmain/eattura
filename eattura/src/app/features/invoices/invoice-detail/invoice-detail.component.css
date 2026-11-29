@@ -5,12 +5,22 @@
 .page-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  flex-wrap: wrap;
   margin-bottom: 1.5rem;
 }
 
-.page-header h1 {
-  margin-bottom: 0.35rem;
+.invoice-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.page-header > .actions {
+  margin-left: auto;
+  justify-content: flex-end;
 }
 
 .actions {
@@ -100,42 +110,6 @@
 .ade-section-body {
   padding: 0.8rem;
   font-size: 0.85rem;
-}
-
-/* Print Styles */
-@media print {
-  .actions,
-  button,
-  .badge,
-  .error-list,
-  nav,
-  aside,
-  header {
-    display: none !important;
-  }
-
-  .invoice-detail {
-    padding: 0 !important;
-    background: white !important;
-    color: black !important;
-  }
-
-  .card {
-    box-shadow: none !important;
-    border: 1px solid #ccc !important;
-    page-break-inside: avoid;
-  }
-
-  .table {
-    width: 100% !important;
-    border-collapse: collapse !important;
-  }
-
-  .table th,
-  .table td {
-    border: 1px solid #ddd !important;
-    padding: 4px 8px !important;
-  }
 }
 
 .badge-signed {
@@ -417,6 +391,7 @@
 }
 
 .modal-header {
+  gap: 1rem;
   padding: 1rem 1.25rem;
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -430,13 +405,17 @@
 }
 
 .document-dialog {
-  width: min(90vw, 940px);
-  max-height: 85vh;
+  position: fixed;
+  inset: 0;
+  width: min(calc(100% - 2rem), 940px);
+  max-height: min(86dvh, calc(100dvh - 2rem));
+  margin: auto;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 14px;
   background: var(--surface-solid);
   color: var(--text-primary);
+  box-shadow: var(--shadow-shell);
   overflow: hidden;
 }
 
@@ -449,19 +428,14 @@
   background: rgba(0, 0, 0, 0.5);
 }
 
-.document-header {
-  gap: 1rem;
-}
-
 .document-header h3 {
   overflow-wrap: anywhere;
 }
 
-.document-header .actions {
-  flex-shrink: 0;
-}
+.modal-header .btn-icon { flex: none; }
 
 .document-body {
+  flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
   padding: 1rem 1.25rem;
@@ -472,16 +446,8 @@
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-family: monospace;
-  line-height: 1.6;
-}
-
-.btn-close {
-  background: none;
-  border: none;
-  font-size: 1.5rem;
-  cursor: pointer;
-  color: var(--text-muted);
+  font: 0.9rem/1.65 ui-monospace, "SFMono-Regular", Menlo, monospace;
+  tab-size: 2;
 }
 
 .modal-body {
@@ -490,25 +456,17 @@
   flex: 1;
 }
 
-.raw-xml-viewer {
-  font-family: monospace;
-  font-size: 0.8rem;
-  background: var(--surface-soft);
-  padding: 1rem;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  white-space: pre-wrap;
-  word-break: break-all;
-  max-height: 50vh;
-  overflow-y: auto;
-}
-
 .modal-footer {
   padding: 1rem 1.25rem;
   border-top: 1px solid var(--border);
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 0.75rem;
+}
+
+.document-download {
+  min-width: min(13rem, 100%);
+  min-height: 2.75rem;
 }
 
 /* Financial breakdown widgets */

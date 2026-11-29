@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from "@angular/core";
-import { Router, RouterLink } from "@angular/router";
+import { LucideAngularModule, Pencil, Plus, Search, Trash2 } from "lucide-angular";
+import { RouterLink } from "@angular/router";
 import { ClientStore } from "../../../core/stores/client.store";
 import { NotificationService } from "../../../core/services/notification.service";
 import { ClientNamePipe } from "../../../shared/pipes/client-name.pipe";
@@ -7,14 +8,14 @@ import { ClientNamePipe } from "../../../shared/pipes/client-name.pipe";
 @Component({
   selector: "app-client-list",
   standalone: true,
-  imports: [RouterLink, ClientNamePipe],
+  imports: [RouterLink, ClientNamePipe, LucideAngularModule],
   templateUrl: "./client-list.component.html",
   styleUrl: "./client-list.component.css",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ClientListComponent implements OnInit {
   readonly clientStore = inject(ClientStore);
-  private router = inject(Router);
+  protected readonly icons = { Pencil, Plus, Search, Trash2 };
   private notify = inject(NotificationService);
 
   readonly clients = this.clientStore.clients;
@@ -42,14 +43,6 @@ export class ClientListComponent implements OnInit {
   onSearch(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.searchTerm.set(input.value);
-  }
-
-  navigateToNew(): void {
-    this.router.navigate(["/clients/new"]);
-  }
-
-  navigateToEdit(id: string): void {
-    this.router.navigate(["/clients", id, "edit"]);
   }
 
   async deleteClient(id: string): Promise<void> {

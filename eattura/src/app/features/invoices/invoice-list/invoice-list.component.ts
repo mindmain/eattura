@@ -8,6 +8,7 @@ import {
   OnInit,
   signal,
 } from "@angular/core";
+import { Eye, FileUp, FolderOpen, LucideAngularModule, Pencil, Plus, RefreshCw, Trash2 } from "lucide-angular";
 import { Router, RouterLink } from "@angular/router";
 import { InvoiceStore } from "../../../core/stores/invoice.store";
 import { NotificationService } from "../../../core/services/notification.service";
@@ -25,7 +26,7 @@ const MONTH_NAMES = [
 @Component({
   selector: "app-invoice-list",
   standalone: true,
-  imports: [RouterLink, TipoDocumentoPipe, InvoiceStatusPipe, AppCurrencyPipe],
+  imports: [RouterLink, TipoDocumentoPipe, InvoiceStatusPipe, AppCurrencyPipe, LucideAngularModule],
   templateUrl: "./invoice-list.component.html",
   styleUrl: "./invoice-list.component.css",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +36,7 @@ export class InvoiceListComponent implements OnInit {
   private fileDialog = inject(FileDialogService);
   private router = inject(Router);
   private notify = inject(NotificationService);
+  protected readonly icons = { Eye, FileUp, FolderOpen, Pencil, Plus, RefreshCw, Trash2 };
 
   /** Router query param inputs bound via withComponentInputBinding */
   year = input<string>("");
@@ -147,14 +149,6 @@ export class InvoiceListComponent implements OnInit {
 
   formatInvoiceDate(date: string): string {
     return date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
-  }
-
-  navigateToDetail(id: string): void {
-    this.router.navigate(["/invoices", id]);
-  }
-
-  navigateToEdit(id: string): void {
-    this.router.navigate(["/invoices", id, "edit"]);
   }
 
   /** Import a single XML invoice file via isolated file dialog service. */

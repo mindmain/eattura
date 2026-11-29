@@ -1,9 +1,21 @@
 <div class="app-layout">
   <header class="window-bar" [class.macos-overlay]="macOSOverlay" (mousedown)="startDragging($event)">
-    <a class="brand" routerLink="/dashboard" (mousedown)="$event.stopPropagation()" aria-label="Eattura, vai alla dashboard">
-      <img src="assets/eattura-mark.svg" width="32" height="32" alt="" />
-      <span>Eattura</span>
-    </a>
+    <nav class="breadcrumbs" aria-label="Percorso di navigazione">
+      <a class="brand" routerLink="/dashboard" (mousedown)="$event.stopPropagation()" aria-label="Eattura, vai alla dashboard">
+        <img src="assets/eattura-mark.svg" width="32" height="32" alt="" />
+        <span>Eattura</span>
+      </a>
+      @if (trail(); as page) {
+        <lucide-icon class="breadcrumb-separator" [img]="icons.ChevronRight" [size]="15" aria-hidden="true" />
+        @if (page.detail) {
+          <a class="breadcrumb-section" [routerLink]="page.sectionUrl" queryParamsHandling="preserve" (mousedown)="$event.stopPropagation()">{{ page.sectionLabel }}</a>
+          <lucide-icon class="breadcrumb-separator" [img]="icons.ChevronRight" [size]="15" aria-hidden="true" />
+          <span class="breadcrumb-current" aria-current="page" [title]="page.detail">{{ page.detail }}</span>
+        } @else {
+          <span class="breadcrumb-current" aria-current="page">{{ page.sectionLabel }}</span>
+        }
+      }
+    </nav>
     <nav class="top-actions" aria-label="Impostazioni rapide">
       @if (invoices.pecSyncActive()) {
         <a routerLink="/invoices" class="pec-header-pill" role="status" aria-live="polite" (mousedown)="$event.stopPropagation()" title="Sincronizzazione PEC attiva — apri l'elenco fatture">
@@ -11,8 +23,8 @@
           <span>{{ invoices.pecSyncLabel() || "Sincronizzazione PEC…" }}</span>
         </a>
       }
-      <a routerLink="/settings" [queryParams]="{ section: 'account' }" (mousedown)="$event.stopPropagation()"><lucide-icon [img]="icons.UserRound" [size]="18" />Account</a>
-      <a routerLink="/settings" [queryParams]="{ section: 'app' }" (mousedown)="$event.stopPropagation()"><lucide-icon [img]="icons.Settings2" [size]="18" />Impostazioni app</a>
+      <a routerLink="/settings" [queryParams]="{ section: 'account' }" (mousedown)="$event.stopPropagation()" aria-label="Account" title="Account"><lucide-icon [img]="icons.UserRound" [size]="18" aria-hidden="true" /><span>Account</span></a>
+      <a routerLink="/settings" [queryParams]="{ section: 'app' }" (mousedown)="$event.stopPropagation()" aria-label="Impostazioni app" title="Impostazioni app"><lucide-icon [img]="icons.Settings2" [size]="18" aria-hidden="true" /><span>Impostazioni app</span></a>
     </nav>
   </header>
   @if (updater.bannerVisible()) {
