@@ -287,9 +287,9 @@ export class InvoiceStore {
     return this.invoiceService.validateInvoice(id);
   }
 
-  /** Export invoice to XML string. */
-  async exportXml(id: string): Promise<string> {
-    return this.invoiceService.exportXml(id);
+  /** Read the invoice XML without modifying the archive. */
+  getXml(id: string): Promise<string> {
+    return this.invoiceService.getXml(id);
   }
 
   /** Render invoice PDF courtesy copy. */

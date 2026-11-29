@@ -5,6 +5,7 @@ import { provideRouter } from "@angular/router";
 import { describe, expect, it, vi } from "vitest";
 import type { InvoiceDetail } from "../../../core/models/invoice.model";
 import { FileDownloadService } from "../../../core/services/file-download.service";
+import { FileDialogService } from "../../../core/services/file-dialog.service";
 import { NotificationService } from "../../../core/services/notification.service";
 import { InvoiceStore } from "../../../core/stores/invoice.store";
 import { InvoiceDetailComponent } from "./invoice-detail.component";
@@ -36,12 +37,14 @@ describe("InvoiceDetailComponent rejection handling", () => {
     const rectifyRejectedInvoice = vi.fn();
     const syncPec = vi.fn().mockResolvedValue([]);
     const getInvoice = vi.fn().mockResolvedValue(detail);
-    const exportXml = vi.fn().mockResolvedValue(
+    const getXml = vi.fn().mockResolvedValue(
       "<FatturaElettronicaHeader><DatiTrasmissione><IdTrasmittente><IdPaese>IT</IdPaese><IdCodice>01234567897</IdCodice></IdTrasmittente><ProgressivoInvio>A1B2C</ProgressivoInvio></DatiTrasmissione></FatturaElettronicaHeader>",
     );
     const renderPdf = vi.fn().mockResolvedValue(new Uint8Array([37, 80, 68, 70]));
     const downloadTextFile = vi.fn();
     const downloadBinaryFile = vi.fn();
+    const saveInvoiceDocument = vi.fn().mockResolvedValue(true);
+    const success = vi.fn();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -65,7 +68,7 @@ describe("InvoiceDetailComponent rejection handling", () => {
               sdiAddressVerified: true,
             }),
             rectifyRejectedInvoice,
-            exportXml,
+            getXml,
             renderPdf,
           },
         },
@@ -76,10 +79,11 @@ describe("InvoiceDetailComponent rejection handling", () => {
             downloadBinaryFile,
           },
         },
+        { provide: FileDialogService, useValue: { saveInvoiceDocument } },
         {
           provide: NotificationService,
           useValue: {
-            success: vi.fn(),
+            success,
             error: vi.fn(),
           },
         },
@@ -100,16 +104,20 @@ describe("InvoiceDetailComponent rejection handling", () => {
     const fixture = TestBed.createComponent(InvoiceDetailComponent);
     fixture.componentInstance.invoice.set(detail);
     fixture.detectChanges();
+    const dialog = fixture.nativeElement.querySelector("dialog") as HTMLDialogElement;
+    dialog.showModal = () => { dialog.open = true; };
     return {
       fixture,
       component: fixture.componentInstance,
       rectifyRejectedInvoice,
       syncPec,
       getInvoice,
-      exportXml,
+      getXml,
       renderPdf,
       downloadTextFile,
       downloadBinaryFile,
+      saveInvoiceDocument,
+      success,
     };
   }
 
@@ -194,43 +202,63 @@ describe("InvoiceDetailComponent rejection handling", () => {
       sdiFilename: "IT01234567897_9X2K1.xml",
     });
 
-    const { component, downloadTextFile, downloadBinaryFile } = await setup(signedImport);
-    await component.exportXml();
-    await component.downloadPdf();
+    const { component, getXml, saveInvoiceDocument } = await setup(signedImport);
+    await component.downloadDocument("xml");
+    await component.downloadDocument("pdf");
 
-    expect(downloadTextFile).toHaveBeenCalledWith(
-      expect.any(String),
-      "IT01234567897_9X2K1.xml",
-      "application/xml",
+    expect(saveInvoiceDocument).toHaveBeenCalledWith(
+      { filename: "IT01234567897_9X2K1.xml", format: "xml", content: await getXml.mock.results[0].value },
     );
-    expect(downloadBinaryFile).toHaveBeenCalledWith(
-      expect.any(Uint8Array),
-      "IT01234567897_9X2K1.pdf",
-      "application/pdf",
+    expect(saveInvoiceDocument).toHaveBeenCalledWith(
+      { filename: "IT01234567897_9X2K1.pdf", format: "pdf", content: new Uint8Array([37, 80, 68, 70]) },
     );
   });
 
-  it("downloads draft XML and PDF using the generated SdI filename (<IdPaese><IdCodice>_<Progressivo>)", async () => {
+  it("shows the draft XML as text and saves exactly what was previewed", async () => {
     const draft = buildDetail({
       stato: "draft",
       numero: "2026/42",
       activePecFilename: null,
-      sdiFilename: "IT01234567897_A1B2C.xml",
+      sdiFilename: "IT01234567897_OLD.xml",
     });
+    const { fixture, component, getXml, saveInvoiceDocument, success } = await setup(draft);
+    const xml = await getXml();
+    getXml.mockClear();
 
-    const { component, downloadTextFile, downloadBinaryFile } = await setup(draft);
-    await component.exportXml();
-    await component.downloadPdf();
+    const dialog = fixture.nativeElement.querySelector("dialog") as HTMLDialogElement;
+    await component.previewDocument("xml", dialog);
+    fixture.detectChanges();
 
-    expect(downloadTextFile).toHaveBeenCalledWith(
-      expect.any(String),
-      "IT01234567897_A1B2C.xml",
-      "application/xml",
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector(".document-xml")?.textContent).toBe(xml);
+    expect(dialog.querySelector(".document-xml")?.children).toHaveLength(0);
+
+    saveInvoiceDocument.mockResolvedValueOnce(false);
+    dialog.querySelector<HTMLButtonElement>(".btn-primary")?.click();
+    await fixture.whenStable();
+
+    expect(getXml).toHaveBeenCalledOnce();
+    expect(saveInvoiceDocument).toHaveBeenCalledWith(
+      { filename: "IT01234567897_A1B2C.xml", format: "xml", content: xml },
     );
-    expect(downloadBinaryFile).toHaveBeenCalledWith(
-      expect.any(Uint8Array),
-      "IT01234567897_A1B2C.pdf",
-      "application/pdf",
+    expect(success).not.toHaveBeenCalled();
+    expect(dialog.open).toBe(true);
+  });
+
+  it("saves the PDF bytes already loaded for the preview", async () => {
+    const { fixture, component, renderPdf, saveInvoiceDocument } = await setup(buildDetail({
+      sdiFilename: "IT01234567897_A1B2C.xml",
+    }));
+    const dialog = fixture.nativeElement.querySelector("dialog") as HTMLDialogElement;
+    await component.previewDocument("pdf", dialog);
+    const preview = component.documentPreview();
+
+    expect(dialog.open).toBe(true);
+    expect(preview?.format).toBe("pdf");
+    await component.downloadDocument("pdf", preview ?? undefined);
+    expect(renderPdf).toHaveBeenCalledOnce();
+    expect(saveInvoiceDocument).toHaveBeenCalledWith(
+      { filename: "IT01234567897_A1B2C.pdf", format: "pdf", content: new Uint8Array([37, 80, 68, 70]) },
     );
   });
 

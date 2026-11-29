@@ -38,8 +38,8 @@ export class InvoiceService {
     return this.tauri.invoke("set_invoice_status", { id, status });
   }
 
-  exportXml(id: string): Promise<string> {
-    return this.tauri.invoke("export_invoice_xml", { id });
+  getXml(id: string): Promise<string> {
+    return this.tauri.invoke("get_invoice_xml", { id });
   }
 
   renderPdf(id: string): Promise<number[]> {

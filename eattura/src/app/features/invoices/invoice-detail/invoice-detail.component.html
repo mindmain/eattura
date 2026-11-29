@@ -50,19 +50,28 @@
           {{ showAdeView() ? "Vista Compatta" : "Vista Ufficiale AdE" }}
         </button>
         <button class="btn-secondary" (click)="printInvoice()">Stampa</button>
+        <button class="btn-secondary" (click)="previewDocument('pdf', documentDialog)" [disabled]="documentBusy()">
+          Vedi PDF
+        </button>
+        <button
+          class="btn-primary"
+          [title]="'Scarica ' + sdiPdfFilename()"
+          (click)="downloadDocument('pdf')"
+          [disabled]="documentBusy()"
+        >
+          Scarica PDF
+        </button>
+        <button class="btn-secondary" (click)="previewDocument('xml', documentDialog)" [disabled]="documentBusy()">
+          Vedi XML
+        </button>
+        <button class="btn-primary" [title]="'Scarica ' + sdiXmlFilename()" (click)="downloadDocument('xml')" [disabled]="documentBusy()">
+          Scarica XML
+        </button>
         @if (isPurchase() && !isAutofattura()) {
           <button class="btn-primary btn-autofattura" (click)="createAutofattura()" [disabled]="generatingAutofattura()">
             {{ generatingAutofattura() ? "Generazione..." : "⚡ Genera Integrazione SDI (Autofattura)" }}
           </button>
         }
-        <button
-          class="btn-primary"
-          [title]="'Scarica ' + sdiPdfFilename()"
-          (click)="downloadPdf()"
-          [disabled]="downloadingPdf()"
-        >
-          {{ downloadingPdf() ? "Generazione..." : "Scarica PDF" }}
-        </button>
         @if (inv.stato === "draft" && !inv.recoverablePecFilename) {
           <button class="btn-secondary" (click)="edit()">Modifica</button>
         }
@@ -81,13 +90,33 @@
             {{ rectifying() ? "Sblocco in corso..." : (scartoInfo() ? "Rettifica e Correggi (5 gg)" : "Riporta in Bozza") }}
           </button>
         }
-        @if (!inv.recoverablePecFilename) {
-          <button class="btn-primary" [title]="'Scarica ' + sdiXmlFilename()" (click)="exportXml()">
-            Esporta XML
-          </button>
-        }
       </div>
     </div>
+
+    <dialog #documentDialog class="document-dialog" aria-labelledby="document-preview-title"
+      (close)="documentPreview.set(null)">
+      <div class="modal-header document-header">
+        <h3 id="document-preview-title">{{ documentPreview()?.filename }}</h3>
+        <div class="actions">
+          @if (documentPreview(); as preview) {
+            <button type="button" class="btn-primary" [disabled]="documentBusy()"
+              (click)="downloadDocument(preview.format, preview)">
+              Scarica {{ preview.format.toUpperCase() }}
+            </button>
+          }
+          <button type="button" class="btn-secondary" autofocus (click)="documentDialog.close()">Chiudi</button>
+        </div>
+      </div>
+      @if (documentPreview(); as preview) {
+        <div class="document-body" tabindex="0" aria-label="Contenuto del documento">
+          @if (preview.format === "xml") {
+            <pre class="document-xml">{{ preview.content }}</pre>
+          } @else {
+            <app-invoice-pdf-preview [bytes]="preview.content" />
+          }
+        </div>
+      }
+    </dialog>
 
     @if (inv.taxIdErrors?.length) {
       <section class="sdi-pec-warning mb-2" aria-label="Errori negli identificativi fiscali">
@@ -436,7 +465,7 @@
             <p class="text-sm font-semibold mt-1">
               ⚠️ È obbligatorio trasmettere tempestivamente una <strong>copia di cortesia in formato PDF</strong> via email ordinaria al cliente comunicando che il documento originale è disponibile nel suo Cassetto Fiscale.
             </p>
-            <button class="btn-secondary btn-sm mt-1" (click)="downloadPdf()">Scarica Copia di Cortesia PDF</button>
+            <button class="btn-secondary btn-sm mt-1" (click)="downloadDocument('pdf')" [disabled]="documentBusy()">Scarica Copia di Cortesia PDF</button>
           </div>
         }
       }

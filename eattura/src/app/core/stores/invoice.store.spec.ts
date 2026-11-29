@@ -51,7 +51,7 @@ describe("InvoiceStore", () => {
     deleteInvoice: ReturnType<typeof vi.fn>;
     setStatus: ReturnType<typeof vi.fn>;
     validateInvoice: ReturnType<typeof vi.fn>;
-    exportXml: ReturnType<typeof vi.fn>;
+    getXml: ReturnType<typeof vi.fn>;
     nextInvoiceNumber: ReturnType<typeof vi.fn>;
     sendInvoicePec: ReturnType<typeof vi.fn>;
     syncPec: ReturnType<typeof vi.fn>;
@@ -77,7 +77,7 @@ describe("InvoiceStore", () => {
       deleteInvoice: vi.fn(),
       setStatus: vi.fn(),
       validateInvoice: vi.fn(),
-      exportXml: vi.fn(),
+      getXml: vi.fn(),
       nextInvoiceNumber: vi.fn(),
       sendInvoicePec: vi.fn(),
       syncPec: vi.fn(),

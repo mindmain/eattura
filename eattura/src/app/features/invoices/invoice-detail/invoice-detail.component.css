@@ -429,6 +429,53 @@
   font-size: 1.1rem;
 }
 
+.document-dialog {
+  width: min(90vw, 940px);
+  max-height: 85vh;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-solid);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+.document-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.document-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.document-header {
+  gap: 1rem;
+}
+
+.document-header h3 {
+  overflow-wrap: anywhere;
+}
+
+.document-header .actions {
+  flex-shrink: 0;
+}
+
+.document-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem 1.25rem;
+  background: var(--surface-soft);
+}
+
+.document-xml {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: monospace;
+  line-height: 1.6;
+}
+
 .btn-close {
   background: none;
   border: none;

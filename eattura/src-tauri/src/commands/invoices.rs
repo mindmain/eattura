@@ -1,5 +1,6 @@
 use base64::Engine;
 use serde::{Deserialize, Serialize};
+use tauri_plugin_dialog::DialogExt;
 
 use crate::state::TauriState;
 use crate::storage::digest;
@@ -1612,6 +1613,83 @@ pub async fn export_invoice_xml_store(
     tx.commit().await?;
 
     Ok(xml)
+}
+
+/// Read the exact XML submitted to or received from SdI, or generate it for an unsent invoice.
+#[tauri::command]
+pub async fn get_invoice_xml(
+    state: tauri::State<'_, TauriState>,
+    id: String,
+) -> Result<String, String> {
+    get_invoice_xml_store(&state.store, &id).await
+}
+
+async fn get_invoice_xml_store(store: &crate::storage::FileStore, id: &str) -> Result<String, String> {
+    let snapshot = store.snapshot().await;
+    let row = snapshot
+        .read("invoices", "id", vec![serde_json::json!(id)], "")
+        .await
+        .fetch_one()
+        .await?;
+    if let Some(xml) = row
+        .get::<Option<String>>("pending_pec_xml")
+        .filter(|xml| !xml.trim().is_empty())
+    {
+        return Ok(xml);
+    }
+    let status: String = row.get("stato");
+    if let Some(xml) = row
+        .get::<Option<String>>("xml_content")
+        .filter(|xml| !xml.trim().is_empty())
+        && (!matches!(status.as_str(), "draft" | "validated")
+            || row.get::<Option<bool>>("imported_from_xml") == Some(true)
+            || crate::commands::pec::recoverable_pec_filename(&snapshot, &row, id)
+                .await?
+                .is_some())
+    {
+        return Ok(xml);
+    }
+    let fattura = build_fattura_from_store(&snapshot, id).await?;
+    common::xml::encode::encode(&fattura).map_err(|error| error.to_string())
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "format", content = "content", rename_all = "lowercase")]
+pub enum InvoiceDocumentFile {
+    Xml(String),
+    Pdf(Vec<u8>),
+}
+
+/// Save the displayed document to a path selected in the native dialog.
+#[tauri::command]
+pub async fn save_invoice_document(
+    window: tauri::WebviewWindow,
+    filename: String,
+    document: InvoiceDocumentFile,
+) -> Result<bool, String> {
+    let (label, extension, bytes) = match document {
+        InvoiceDocumentFile::Xml(content) => ("Fattura XML", "xml", content.into_bytes()),
+        InvoiceDocumentFile::Pdf(content) => ("Documento PDF", "pdf", content),
+    };
+    let filename = filename.replace(['/', '\\', '\0'], "_");
+    let dialog = window
+        .dialog()
+        .file()
+        .set_title("Salva con nome")
+        .set_file_name(filename)
+        .add_filter(label, &[extension]);
+    #[cfg(desktop)]
+    let dialog = dialog.set_parent(&window);
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(selected) = dialog.blocking_save_file() else {
+            return Ok(false);
+        };
+        let path = selected.into_path().map_err(|error| error.to_string())?;
+        std::fs::write(path, bytes).map_err(|error| error.to_string())?;
+        Ok(true)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// Generate a PDF courtesy copy directly from the invoice record in the file store.
@@ -3937,6 +4015,40 @@ mod tests {
             soggetto_emittente: None,
             ..Default::default()
         }
+    }
+
+    #[tokio::test]
+    async fn document_xml_uses_pending_and_archived_payloads_without_updating_drafts() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = crate::storage::FileStore::open(directory.path().join("index.json")).unwrap();
+        let (seller, buyer) = setup_test_parties(&store).await;
+        let invoice = create_invoice_store(&store, sample_invoice_request(&seller, &buyer, "1"))
+            .await
+            .unwrap();
+
+        let generated = get_invoice_xml_store(&store, &invoice.id).await.unwrap();
+        assert!(generated.contains("<Numero>1</Numero>"));
+        let row = store
+            .read("invoices", "id", vec![json!(invoice.id)], "")
+            .await
+            .fetch_one()
+            .await
+            .unwrap();
+        assert!(row.get::<Option<String>>("xml_content").is_none());
+
+        let archived = generated.replace("><", ">\n<");
+        let pending = archived.replace("<Numero>1</Numero>", "<Numero>2</Numero>");
+        store
+            .update("invoices", &invoice.id, json!({ "stato": "sent", "xml_content": archived }))
+            .await
+            .unwrap();
+        assert_eq!(get_invoice_xml_store(&store, &invoice.id).await.unwrap(), archived);
+
+        store
+            .update("invoices", &invoice.id, json!({ "pending_pec_xml": pending }))
+            .await
+            .unwrap();
+        assert_eq!(get_invoice_xml_store(&store, &invoice.id).await.unwrap(), pending);
     }
 
     #[tokio::test]

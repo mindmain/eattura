@@ -12,10 +12,12 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { InvoiceStore } from "../../../core/stores/invoice.store";
 import { NotificationService } from "../../../core/services/notification.service";
 import { FileDownloadService } from "../../../core/services/file-download.service";
+import { FileDialogService, type InvoiceDocument } from "../../../core/services/file-dialog.service";
 import { TipoDocumentoPipe } from "../../../shared/pipes/tipo-documento.pipe";
 import { InvoiceStatusPipe } from "../../../shared/pipes/invoice-status.pipe";
 import { AppCurrencyPipe } from "../../../shared/pipes/app-currency.pipe";
 import { ModalitaPagamentoPipe } from "../../../shared/pipes/modalita-pagamento.pipe";
+import { InvoicePdfPreviewComponent } from "./invoice-pdf-preview.component";
 import type {
   InvoiceDetail,
   InvoiceStatus,
@@ -32,6 +34,7 @@ import type {
     InvoiceStatusPipe,
     AppCurrencyPipe,
     ModalitaPagamentoPipe,
+    InvoicePdfPreviewComponent,
   ],
   templateUrl: "./invoice-detail.component.html",
   styleUrl: "./invoice-detail.component.css",
@@ -40,6 +43,7 @@ import type {
 export class InvoiceDetailComponent {
   readonly invoiceStore = inject(InvoiceStore);
   private fileDownload = inject(FileDownloadService);
+  private readonly fileDialog = inject(FileDialogService);
   private router = inject(Router);
   private notify = inject(NotificationService);
 
@@ -50,7 +54,8 @@ export class InvoiceDetailComponent {
   validationResult = signal<{ valid: boolean; errors: { code: string; message: string }[] } | null>(null);
   sending = signal(false);
   syncingPec = signal(false);
-  downloadingPdf = signal(false);
+  readonly documentBusy = signal(false);
+  readonly documentPreview = signal<InvoiceDocument | null>(null);
   showAdeView = signal(false);
   rectifying = signal(false);
   selectedReceipt = signal<SdiNotificationDetail | null>(null);
@@ -298,37 +303,56 @@ export class InvoiceDetailComponent {
     }
   }
 
-  async exportXml(): Promise<void> {
-    const inv = this.invoice();
-    if (!inv) return;
+  async previewDocument(format: InvoiceDocument["format"], dialog: HTMLDialogElement): Promise<void> {
+    const invoice = this.invoice();
+    if (!invoice || this.documentBusy()) return;
+    this.documentPreview.set(null);
+    this.documentBusy.set(true);
     try {
-      const xml = await this.invoiceStore.exportXml(inv.id);
-      const stem =
-        this.stripSdiExtension(inv.activePecFilename) ??
-        this.stripSdiExtension(inv.pendingPecFilename) ??
-        this.extractSdiStemFromXml(xml) ??
-        this.stripSdiExtension(inv.sdiFilename) ??
-        `Fattura_${inv.numero.replace(/\//g, "_")}`;
-      this.fileDownload.downloadTextFile(xml, `${stem}.xml`, "application/xml");
-      this.notify.success("XML esportato");
-    } catch (e) {
-      this.notify.error(e instanceof Error ? e.message : "Errore durante l'esportazione XML");
+      const document = await this.loadDocument(invoice, format);
+      if (!dialog.isConnected || this.invoice()?.id !== invoice.id) return;
+      this.documentPreview.set(document);
+      dialog.showModal();
+    } catch {
+      this.notify.error(`Impossibile aprire l'anteprima ${format.toUpperCase()}.`);
+    } finally {
+      this.documentBusy.set(false);
     }
   }
 
-  async downloadPdf(): Promise<void> {
-    const inv = this.invoice();
-    if (!inv) return;
-    this.downloadingPdf.set(true);
+  async downloadDocument(
+    format: InvoiceDocument["format"],
+    preview?: InvoiceDocument,
+  ): Promise<void> {
+    const invoice = this.invoice();
+    if (!invoice || this.documentBusy()) return;
+    this.documentBusy.set(true);
     try {
-      const pdfBytes = await this.invoiceStore.renderPdf(inv.id);
-      this.fileDownload.downloadBinaryFile(pdfBytes, this.sdiPdfFilename(), "application/pdf");
-      this.notify.success("PDF di cortesia scaricato con successo");
-    } catch (e) {
-      this.notify.error(e instanceof Error ? e.message : "Errore durante la generazione del PDF");
+      const document = preview ?? await this.loadDocument(invoice, format);
+      if (await this.fileDialog.saveInvoiceDocument(document)) {
+        this.notify.success(`${format.toUpperCase()} salvato.`);
+      }
+    } catch {
+      this.notify.error(`Impossibile salvare il file ${format.toUpperCase()}.`);
     } finally {
-      this.downloadingPdf.set(false);
+      this.documentBusy.set(false);
     }
+  }
+
+  private async loadDocument(invoice: InvoiceDetail, format: InvoiceDocument["format"]): Promise<InvoiceDocument> {
+    if (format === "pdf") {
+      const filename = this.sdiPdfFilename();
+      const content = await this.invoiceStore.renderPdf(invoice.id);
+      return { format, filename, content };
+    }
+    const content = await this.invoiceStore.getXml(invoice.id);
+    const stem =
+      this.stripSdiExtension(invoice.pendingPecFilename) ??
+      this.stripSdiExtension(invoice.activePecFilename) ??
+      this.extractSdiStemFromXml(content) ??
+      this.stripSdiExtension(invoice.sdiFilename) ??
+      `Fattura_${invoice.numero.replace(/\//g, "_")}`;
+    return { format, filename: `${stem}.xml`, content };
   }
 
   private stripSdiExtension(filename?: string | null): string | null {
