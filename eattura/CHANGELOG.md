@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.0](https://github.com/mindmain/eattura/compare/v0.1.1...v0.2.0) (2026-11-29)
+
+
+### Features
+
+* **invoices:** add XML and PDF previews with Save As ([46a59ca](https://github.com/mindmain/eattura/commit/46a59cad32a4cc0c645164ab0398bbc2ecf37125))
+* **invoices:** list PEC transport receipts in dossier table ([f88d8a9](https://github.com/mindmain/eattura/commit/f88d8a900259f0620c4f50902c8d143b04528e10))
+* **pec:** surface live sync progress and SdI receipt state ([0630ccb](https://github.com/mindmain/eattura/commit/0630ccb45bbb8cb132759fcaf445e178898f91dd))
+* **taxes:** add forecast and ATECO profile screens ([a6616f3](https://github.com/mindmain/eattura/commit/a6616f3643695e397c0f5506e907f35a5aab798d))
+* **taxes:** add Taxer forecasts and ATECO catalog ([f0b9264](https://github.com/mindmain/eattura/commit/f0b92648cab905e9420455e6eaf3cea198d7cc7e))
+* **taxes:** remind users of upcoming F24 payments ([1549715](https://github.com/mindmain/eattura/commit/1549715e8fbaa08941328fdc8e54f2f900b9b398))
+* **ui:** refine invoice and client navigation ([9ec3bfc](https://github.com/mindmain/eattura/commit/9ec3bfcd1fc0fa62c2f96bdfdec12a3bacc429a9))
+
+
+### Bug Fixes
+
+* **invoices:** color amounts by sign ([9b9c59f](https://github.com/mindmain/eattura/commit/9b9c59f0b6069e5e783e2f837d298d832d2eef2d))
+
 ## [0.1.1](https://github.com/mindmain/eattura/compare/v0.1.0...v0.1.1) (2026-11-27)
 
 
