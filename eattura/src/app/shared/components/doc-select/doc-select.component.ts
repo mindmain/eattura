@@ -16,6 +16,7 @@ export interface DocSelectOption<T extends string | number = string> {
   code: string;
   label: string;
   detail?: string;
+  suffix?: string;
 }
 
 @Component({
@@ -44,6 +45,7 @@ export class DocSelectComponent implements ControlValueAccessor {
     emptyLabel: [{ ngMetadataName: "Input", isSignal: true }],
     clearable: [{ ngMetadataName: "Input", isSignal: true }],
     searchable: [{ ngMetadataName: "Input", isSignal: true }],
+    inlineSearch: [{ ngMetadataName: "Input", isSignal: true }],
     inputId: [{ ngMetadataName: "Input", isSignal: true }],
     ariaLabel: [{ ngMetadataName: "Input", isSignal: true }],
     value: [{ ngMetadataName: "Input", isSignal: true }],
@@ -56,6 +58,7 @@ export class DocSelectComponent implements ControlValueAccessor {
   readonly emptyLabel = input<string>("");
   readonly clearable = input<boolean>(false);
   readonly searchable = input<boolean | null>(null);
+  readonly inlineSearch = input(false);
   readonly inputId = input<string>("");
   readonly ariaLabel = input<string>("");
   readonly value = input<string | number | null | undefined>(undefined);
@@ -116,6 +119,16 @@ export class DocSelectComponent implements ControlValueAccessor {
     if (!query) {
       return all;
     }
+    if (this.inlineSearch()) {
+      const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "");
+      const words = normalize(query).split(/\s+/);
+      const code = query.replace(/[.\s]/g, "");
+      return all.filter((opt) => {
+        const label = normalize(opt.label.toLowerCase());
+        return (/^\d+$/.test(code) && opt.code.replaceAll(".", "").startsWith(code)) ||
+          words.every((word) => label.includes(word));
+      });
+    }
     return all.filter(
       (opt) =>
         opt.code.toLowerCase().includes(query) ||
@@ -165,7 +178,7 @@ export class DocSelectComponent implements ControlValueAccessor {
     const current = this.currentValue();
     const list = this.filteredOptions();
     const idx = list.findIndex((opt) => opt.value === current);
-    this.activeIndex.set(idx >= 0 ? idx : list.length > 0 ? 0 : -1);
+    this.activeIndex.set(idx >= 0 && !this.inlineSearch() ? idx : list.length > 0 ? 0 : -1);
   }
 
   closeDropdown(): void {
@@ -178,7 +191,14 @@ export class DocSelectComponent implements ControlValueAccessor {
     this.onTouchedFn();
   }
 
+  onInlineSearchBlur(event: FocusEvent): void {
+    if (this.inlineSearch() && !(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
+      this.closeDropdown();
+    }
+  }
+
   onSearchInput(event: Event): void {
+    if (this.inlineSearch()) this.openDropdown();
     const target = event.target as HTMLInputElement | null;
     this.searchQuery.set(target?.value ?? "");
     const list = this.filteredOptions();
@@ -241,6 +261,7 @@ export class DocSelectComponent implements ControlValueAccessor {
         if (list.length > 0) {
           const next = (this.activeIndex() + 1) % list.length;
           this.activeIndex.set(next);
+          this.scrollInlineOption(event, next);
         }
         break;
       }
@@ -250,6 +271,7 @@ export class DocSelectComponent implements ControlValueAccessor {
           const current = this.activeIndex();
           const prev = current <= 0 ? list.length - 1 : current - 1;
           this.activeIndex.set(prev);
+          this.scrollInlineOption(event, prev);
         }
         break;
       }
@@ -266,6 +288,13 @@ export class DocSelectComponent implements ControlValueAccessor {
         break;
       }
     }
+  }
+
+  private scrollInlineOption(event: KeyboardEvent, index: number): void {
+    if (!this.inlineSearch()) return;
+    (event.currentTarget as HTMLElement | null)
+      ?.querySelectorAll(".doc-option-row:not(.doc-option-empty)")[index]
+      ?.scrollIntoView?.({ block: "nearest" });
   }
 
   private applyValue(nextValue: any): void {

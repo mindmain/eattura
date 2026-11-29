@@ -1,5 +1,5 @@
 <div class="settings">
-  <h1>{{ section() === 'account' ? 'Account' : 'Impostazioni app' }}</h1>
+  <h1>{{ section() === 'account' ? 'Account' : section() === 'taxes' ? 'Profilo fiscale' : 'Impostazioni app' }}</h1>
 
   @if (section() === 'app') {
   <section class="appearance-section">
@@ -122,6 +122,148 @@
       </div>
       <div class="form-actions">
         <button type="submit" class="btn-primary" [disabled]="companyForm.invalid">Salva dati del cedente</button>
+      </div>
+    </form>
+  </section>
+  }
+
+  @if (section() === 'account' || section() === 'taxes') {
+  <section id="tax-profile">
+    <h2>Profilo fiscale e previdenziale</h2>
+    <p>
+      Scegli il tuo regime d’imposta, il codice ATECO e la gestione previdenziale (INPS o Cassa). Queste scelte vengono usate nella sezione
+      <strong>Previsione tasse</strong> per stimare imposte e contributi sugli anni passati, sull’anno in corso e sul prossimo anno.
+    </p>
+
+    <form [formGroup]="taxProfileForm" (ngSubmit)="saveTaxProfile()">
+      <div class="form-group">
+        <label for="tp-regime">Regime fiscale</label>
+        <select id="tp-regime" formControlName="regime" (change)="onTaxRegimeChange()">
+          @for (opt of taxRegimeOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="tp-ateco">Codice ATECO 2025</label>
+        <app-doc-select
+          inputId="tp-ateco"
+          ariaLabel="Codici ATECO 2025"
+          placeholder="Cerca per codice o descrizione…"
+          [options]="atecoOptions()"
+          [inlineSearch]="true"
+          [disabled]="atecoOptions().length === 0"
+          formControlName="atecoCode"
+        />
+        @if (atecoError()) {
+          <small class="field-hint">
+            Catalogo ATECO non disponibile.
+            <button type="button" class="btn-secondary btn-sm" (click)="loadAteco()">Riprova</button>
+          </small>
+        } @else if (atecoOptions().length === 0) {
+          <small class="field-hint">Caricamento del catalogo ATECO…</small>
+        }
+        <small class="field-hint">La percentuale indica il coefficiente di redditività del regime forfettario.</small>
+        @if (taxProfileForm.controls.atecoCode.value && atecoOptions().length === 0) {
+          <small class="field-hint">Codice salvato · {{ taxProfileForm.controls.atecoCode.value }}</small>
+        }
+        @if (!taxProfileForm.controls.atecoCode.value && taxProfileForm.controls.regime.value === 'flat_rate') {
+          <small class="field-hint">Settore in uso · {{ legacySectorLabel() }}</small>
+        }
+      </div>
+
+      @if (taxProfileForm.controls.regime.value === 'flat_rate') {
+        @if (!taxProfileForm.controls.atecoCode.value && taxProfileForm.controls.activitySector.value === 'custom') {
+          <div class="form-group">
+            <label for="tp-custom-coeff">Coefficiente di redditività personalizzato (%)</label>
+            <input id="tp-custom-coeff" type="number" min="1" max="100" step="0.01" formControlName="customProfitabilityPercent" />
+          </div>
+        }
+
+        <div class="form-row">
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" formControlName="startup" />
+              <span>Aliquota agevolata Startup 5% (primi 5 anni)</span>
+            </label>
+            <small class="field-hint">Applica l’imposta sostitutiva ridotta al 5% invece del 15% ordinario.</small>
+          </div>
+          <div class="form-group">
+            <label for="tp-start-year">Anno inizio attività (opzionale)</label>
+            <input id="tp-start-year" type="number" min="1970" max="2100" placeholder="es. 2024" formControlName="activityStartYear" />
+            <small class="field-hint">Verifica automaticamente la scadenza del quinquennio al 5% (es. passaggio al 15% nel 2027).</small>
+          </div>
+        </div>
+      } @else {
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tp-vat">Periodicità liquidazione IVA</label>
+            <select id="tp-vat" formControlName="vatPeriodicity">
+              @for (opt of vatPeriodicityOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" formControlName="isaSubject" />
+              <span>Soggetto ISA (acconti 50% Giugno / 50% Novembre)</span>
+            </label>
+          </div>
+        </div>
+      }
+
+      <div class="form-group">
+        <label for="tp-fund">Gestione previdenziale (INPS / Cassa professionale)</label>
+        <select id="tp-fund" formControlName="socialSecurityFund">
+          @for (opt of socialSecurityFundOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
+
+      @if (isIvsFundSelected()) {
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tp-discount">Riduzione / Bonus contributi INPS IVS</label>
+            <select id="tp-discount" formControlName="inpsDiscount">
+              @for (opt of inpsDiscountOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+            @if (taxProfileForm.controls.regime.value === 'ordinary' && taxProfileForm.controls.inpsDiscount.value === 'flat_rate_35_percent') {
+              <small class="field-hint">Il bonus -35% si applica esclusivamente ai contribuenti in Regime Forfettario.</small>
+            }
+          </div>
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" formControlName="pre1996Seniority" />
+              <span>Anzianità contributiva ante 01/01/1996</span>
+            </label>
+          </div>
+        </div>
+      }
+
+      @if (taxProfileForm.controls.socialSecurityFund.value === 'inps_separate') {
+        <div class="form-group checkbox-group">
+          <label class="checkbox-label">
+            <input type="checkbox" formControlName="otherMandatoryCoverage" />
+            <span>Altra copertura previdenziale obbligatoria o pensionato (aliquota ridotta 24%)</span>
+          </label>
+        </div>
+      }
+
+      <div class="form-group checkbox-group">
+        <label class="checkbox-label">
+          <input type="checkbox" formControlName="autoDeductSocialSecurity" />
+          <span>Deduci automaticamente per cassa i contributi previdenziali obbligatori versati nell’anno</span>
+        </label>
+      </div>
+
+      <div class="form-actions tax-profile-actions">
+        <button type="submit" class="btn-primary" [disabled]="taxProfileForm.invalid">Salva profilo fiscale</button>
+        <a routerLink="/taxes" class="btn-secondary">Apri Previsione tasse</a>
       </div>
     </form>
   </section>

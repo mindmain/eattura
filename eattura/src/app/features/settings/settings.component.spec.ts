@@ -7,6 +7,7 @@ import { NotificationService } from "../../core/services/notification.service";
 describe("SettingsComponent issuer identity", () => {
   const saveCompany = vi.fn().mockResolvedValue(undefined);
   const savePec = vi.fn().mockResolvedValue(undefined);
+  const saveTaxProfile = vi.fn().mockResolvedValue(undefined);
   const notifyError = vi.fn();
   let component: SettingsComponent;
 
@@ -14,7 +15,7 @@ describe("SettingsComponent issuer identity", () => {
     vi.clearAllMocks();
     TestBed.configureTestingModule({
       providers: [
-        { provide: SettingsStore, useValue: { load: vi.fn().mockResolvedValue(null), saveCompany, savePec, dataDir: () => "" } },
+        { provide: SettingsStore, useValue: { load: vi.fn().mockResolvedValue(null), saveCompany, savePec, saveTaxProfile, dataDir: () => "" } },
         { provide: NotificationService, useValue: { success: vi.fn(), error: notifyError } },
       ],
     });
@@ -111,6 +112,33 @@ describe("SettingsComponent issuer identity", () => {
         sdi_address: "sdi12@pec.fatturapa.it",
       }),
       undefined
+    );
+  });
+
+  it("saves normalized tax and INPS profile choices", async () => {
+    component.taxProfileForm.patchValue({
+      regime: "flat_rate",
+      activitySector: "wholesale_and_retail",
+      startup: true,
+      activityStartYear: 2025,
+      socialSecurityFund: "inps_merchants",
+      inpsDiscount: "flat_rate_35_percent",
+      otherMandatoryCoverage: true,
+    });
+
+    await component.saveTaxProfile();
+
+    expect(saveTaxProfile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        regime: "flat_rate",
+        activitySector: "wholesale_and_retail",
+        startup: true,
+        activityStartYear: 2025,
+        socialSecurityFund: "inps_merchants",
+        inpsDiscount: "flat_rate_35_percent",
+        otherMandatoryCoverage: false,
+        vatPeriodicity: "exempt",
+      }),
     );
   });
 });

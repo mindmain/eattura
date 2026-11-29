@@ -1,43 +1,75 @@
-<div class="doc-select-root" [class.is-open]="isOpen()" [class.is-disabled]="isDisabled()">
-  <div class="doc-select-control">
-    <button
-      type="button"
-      class="doc-select-trigger"
-      role="combobox"
-      aria-haspopup="listbox"
-      [id]="inputId() || null"
-      [disabled]="isDisabled()"
-      [attr.aria-expanded]="isOpen()"
-      [attr.aria-label]="ariaLabel() || placeholder()"
-      (click)="toggleOpen()"
-    >
-      @if (selectedOption(); as selected) {
+<div class="doc-select-root" [class.is-open]="isOpen()" [class.is-disabled]="isDisabled()" (focusout)="onInlineSearchBlur($event)">
+  @if (inlineSearch()) {
+    <div class="doc-search-box doc-search-inline">
+      <lucide-icon [img]="icons.Search" [size]="16" class="doc-search-icon" />
+      <input
+        type="search"
+        class="doc-search-input"
+        autocomplete="off"
+        [id]="inputId() || null"
+        [disabled]="isDisabled()"
+        [placeholder]="placeholder()"
+        [attr.aria-controls]="isOpen() ? inputId() + '-options' : null"
+        [attr.aria-activedescendant]="isOpen() && activeIndex() >= 0 ? inputId() + '-option-' + activeIndex() : null"
+        [attr.aria-expanded]="isOpen()"
+        aria-autocomplete="list"
+        role="combobox"
+        [value]="searchQuery()"
+        (focus)="openDropdown()"
+        (click)="openDropdown()"
+        (input)="onSearchInput($event)"
+      />
+    </div>
+    @if (selectedOption(); as selected) {
+      <div class="doc-selected-summary" title="Codice selezionato">
         <span class="doc-code-badge">{{ selected.code }}</span>
-        <span class="doc-trigger-label">{{ selected.label }}</span>
-      } @else {
-        <span class="doc-trigger-placeholder">{{ emptyLabel() || placeholder() }}</span>
-      }
-      <lucide-icon [img]="icons.ChevronDown" [size]="15" class="doc-chevron" />
-    </button>
-
-    @if (clearable() && hasSelectedValue() && !isDisabled()) {
+        <span class="doc-option-body">{{ selected.label }}</span>
+        <span class="doc-option-suffix">{{ selected.suffix }}</span>
+      </div>
+    }
+  } @else {
+    <div class="doc-select-control">
       <button
         type="button"
-        class="doc-clear-btn"
-        aria-label="Cancella selezione"
-        title="Cancella selezione"
-        (click)="clearSelection($event)"
+        class="doc-select-trigger"
+        role="combobox"
+        aria-haspopup="listbox"
+        [id]="inputId() || null"
+        [disabled]="isDisabled()"
+        [attr.aria-expanded]="isOpen()"
+        [attr.aria-label]="ariaLabel() || placeholder()"
+        (click)="toggleOpen()"
       >
-        <lucide-icon [img]="icons.X" [size]="14" />
+        @if (selectedOption(); as selected) {
+          <span class="doc-code-badge">{{ selected.code }}</span>
+          <span class="doc-trigger-label">{{ selected.label }}</span>
+        } @else {
+          <span class="doc-trigger-placeholder">{{ emptyLabel() || placeholder() }}</span>
+        }
+        <lucide-icon [img]="icons.ChevronDown" [size]="15" class="doc-chevron" />
       </button>
-    }
-  </div>
+
+      @if (clearable() && hasSelectedValue() && !isDisabled()) {
+        <button
+          type="button"
+          class="doc-clear-btn"
+          aria-label="Cancella selezione"
+          title="Cancella selezione"
+          (click)="clearSelection($event)"
+        >
+          <lucide-icon [img]="icons.X" [size]="14" />
+        </button>
+      }
+    </div>
+  }
 
   @if (isOpen()) {
-    <div class="select-backdrop" aria-hidden="true" (click)="closeDropdown()"></div>
+    @if (!inlineSearch()) {
+      <div class="select-backdrop" aria-hidden="true" (click)="closeDropdown()"></div>
+    }
 
     <div class="doc-select-dropdown">
-      @if (isSearchable()) {
+      @if (isSearchable() && !inlineSearch()) {
         <div class="doc-search-box">
           <lucide-icon [img]="icons.Search" [size]="14" class="doc-search-icon" />
           <input
@@ -51,7 +83,7 @@
         </div>
       }
 
-      <div class="doc-options-list" role="listbox" [attr.aria-label]="ariaLabel() || placeholder()">
+      <div class="doc-options-list" [id]="inlineSearch() ? inputId() + '-options' : null" role="listbox" [attr.aria-label]="ariaLabel() || placeholder()">
         @if (showEmptyOption()) {
           <button
             type="button"
@@ -72,10 +104,13 @@
             type="button"
             role="option"
             class="doc-option-row"
+            [id]="inlineSearch() ? inputId() + '-option-' + i : null"
+            [attr.tabindex]="inlineSearch() ? -1 : null"
             [class.is-selected]="isOptionSelected(opt)"
             [class.is-active]="activeIndex() === i"
             [attr.aria-selected]="isOptionSelected(opt)"
             (mouseenter)="activeIndex.set(i)"
+            (mousedown)="inlineSearch() && $event.preventDefault()"
             (click)="selectOption(opt)"
           >
             <span class="doc-code-badge">{{ opt.code }}</span>
@@ -85,6 +120,9 @@
                 <span class="doc-option-detail">{{ opt.detail }}</span>
               }
             </span>
+            @if (opt.suffix) {
+              <span class="doc-option-suffix">{{ opt.suffix }}</span>
+            }
           </button>
         } @empty {
           <div class="doc-empty-results">Nessuna opzione corrispondente</div>

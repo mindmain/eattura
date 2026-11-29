@@ -1,0 +1,839 @@
+<div class="taxes-page">
+  <div class="experimental-banner" role="note" aria-label="Avviso funzione sperimentale">
+    <lucide-icon [img]="icons.TriangleAlert" [size]="22" class="warning-icon" />
+    <div class="experimental-text">
+      <strong>Funzione sperimentale — Stima puramente indicativa</strong>
+      <p>
+        La previsione tasse e le simulazioni storiche o comparative sono in fase sperimentale e vengono ricalcolate al volo sulle tue fatture senza salvare alcun dato fiscale.
+        Gli importi non vanno presi alla lettera né sostituiscono i conteggi ufficiali: <strong>affidati sempre al tuo commercialista di fiducia</strong> prima di effettuare versamenti o scelte previdenziali.
+      </p>
+    </div>
+  </div>
+
+  <div class="page-header">
+    <div>
+      <h1>Previsione tasse</h1>
+      <p class="subtitle">
+        Profilo attivo: <strong>{{ activeProfileSummary() }}</strong>
+        @if (taxStore.response() && !taxStore.response()?.profileConfiguredInSettings) {
+          <span class="unconfigured-pill">Predefinito (non ancora salvato)</span>
+        }
+      </p>
+    </div>
+    <div class="header-actions">
+      <label class="inline-toggle" title="Esclude le fatture solo validate o ancora in transito SdI">
+        <input
+          type="checkbox"
+          [checked]="taxStore.onlyConfirmedSdi()"
+          (change)="onOnlyConfirmedToggle($any($event.target).checked)"
+        />
+        <span>Solo confermate SdI</span>
+      </label>
+      <a routerLink="/settings" [queryParams]="{ section: 'account' }" fragment="tax-profile" class="btn-secondary btn-sm">
+        <lucide-icon [img]="icons.Settings2" [size]="16" />
+        Configura profilo
+      </a>
+      <button type="button" class="btn-secondary btn-sm" (click)="taxStore.refresh()" [disabled]="taxStore.loading()">
+        <lucide-icon [img]="icons.RefreshCw" [size]="16" />
+        Ricalcola
+      </button>
+    </div>
+  </div>
+
+  @if (taxStore.error(); as err) {
+    <div class="error-box" role="alert">{{ err }}</div>
+  }
+
+  @if (taxStore.response(); as res) {
+    <!-- Highlight Cards in DESCENDING order: Previsione 2027 -> Anno corrente 2026 -> Ultimo anno concluso 2025 -->
+    <div class="horizon-grid">
+      @if (taxStore.nextYearForecast(); as next) {
+        <button
+          type="button"
+          class="horizon-card forecast-highlight"
+          [class.selected]="taxStore.selectedYear() === next.year"
+          (click)="selectYear(next.year)"
+        >
+          <div class="horizon-top">
+            <span class="horizon-title">Previsione {{ next.year }}</span>
+            <span class="year-pill pill-forecast">Anno successivo</span>
+          </div>
+          <div class="horizon-main">
+            <div>
+              <span class="metric-caption">Totale Tasse + INPS previsto</span>
+              <strong class="horizon-value">{{ next.primary.totalBurden | appCurrency }}</strong>
+            </div>
+            <div class="horizon-right">
+              <span class="metric-caption">Fatturato stimato</span>
+              <span>{{ next.primary.grossRevenue | appCurrency }}</span>
+            </div>
+          </div>
+          <div class="horizon-sub">
+            <span>Imposte: {{ next.primary.totalTax | appCurrency }}</span>
+            <span>INPS: {{ next.primary.socialSecurityDue | appCurrency }}</span>
+            <span>Netto: {{ next.primary.netAfterBurden | appCurrency }}</span>
+          </div>
+        </button>
+      }
+
+      @if (taxStore.currentYearForecast(); as curr) {
+        <button
+          type="button"
+          class="horizon-card"
+          [class.selected]="taxStore.selectedYear() === curr.year"
+          (click)="selectYear(curr.year)"
+        >
+          <div class="horizon-top">
+            <span class="horizon-title">Anno corrente {{ curr.year }}</span>
+            <span class="year-pill pill-current">In corso</span>
+          </div>
+          <div class="horizon-main">
+            <div>
+              <span class="metric-caption">Totale Tasse + INPS</span>
+              <strong class="horizon-value">{{ curr.primary.totalBurden | appCurrency }}</strong>
+            </div>
+            <div class="horizon-right">
+              <span class="metric-caption">Fatturato</span>
+              <span>{{ curr.primary.grossRevenue | appCurrency }}</span>
+            </div>
+          </div>
+          <div class="horizon-sub">
+            <span>Imposte: {{ curr.primary.totalTax | appCurrency }}</span>
+            <span>INPS: {{ curr.primary.socialSecurityDue | appCurrency }}</span>
+            <span>Netto: {{ curr.primary.netAfterBurden | appCurrency }}</span>
+          </div>
+        </button>
+      }
+
+      @if (taxStore.lastClosedYearForecast(); as closed) {
+        <button
+          type="button"
+          class="horizon-card"
+          [class.selected]="taxStore.selectedYear() === closed.year"
+          (click)="selectYear(closed.year)"
+        >
+          <div class="horizon-top">
+            <span class="horizon-title">Ultimo anno concluso {{ closed.year }}</span>
+            <span class="year-pill">Concluso</span>
+          </div>
+          <div class="horizon-main">
+            <div>
+              <span class="metric-caption">Totale Tasse + INPS {{ closed.year }}</span>
+              <strong class="horizon-value">{{ closed.primary.totalBurden | appCurrency }}</strong>
+            </div>
+            <div class="horizon-right">
+              <span class="metric-caption">Fatturato concluso</span>
+              <span>{{ closed.primary.grossRevenue | appCurrency }}</span>
+            </div>
+          </div>
+          <div class="horizon-sub">
+            <span>Imposte: {{ closed.primary.totalTax | appCurrency }}</span>
+            <span>INPS: {{ closed.primary.socialSecurityDue | appCurrency }}</span>
+            <span>Netto: {{ closed.primary.netAfterBurden | appCurrency }}</span>
+          </div>
+        </button>
+      }
+    </div>
+
+    <!-- Year Selector Tabs in DESCENDING order (2027 -> 2026 -> 2025 -> ... -> 2016) -->
+    <div class="year-tabs-bar" role="tablist" aria-label="Seleziona anno fiscale">
+      @for (entry of taxStore.years(); track entry.year) {
+        <button
+          type="button"
+          role="tab"
+          class="year-tab"
+          [class.active]="taxStore.selectedYear() === entry.year"
+          [class.forecast]="entry.isForecastYear"
+          [attr.aria-selected]="taxStore.selectedYear() === entry.year"
+          (click)="selectYear(entry.year)"
+        >
+          <span class="year-tab-num">{{ entry.year }}</span>
+          <span class="year-tab-tag">{{ yearBadgeLabel(entry) }}</span>
+        </button>
+      }
+    </div>
+
+    @if (taxStore.selectedYearForecast(); as selected) {
+      <!-- Selected Year Simulation / Turnover Bar -->
+      <div class="simulation-strip">
+        <div class="sim-info">
+          <div class="sim-title-line">
+            <strong>Resoconto anno {{ selected.year }}</strong>
+            <span
+              class="year-pill"
+              [class.pill-forecast]="selected.isForecastYear"
+              [class.pill-current]="selected.isCurrentYear"
+            >
+              {{ yearBadgeLabel(selected) }}
+            </span>
+          </div>
+          <span class="sim-source">
+            {{ dataSourceLabel(selected) }}
+            @if (selected.primary.stampDutyRevenue > 0) {
+              · include {{ selected.primary.stampDutyRevenue | appCurrency }} di imposta di bollo virtuale
+            }
+          </span>
+          @if (selected.pendingSdiSalesRevenue > 0) {
+            <span class="pending-note">
+              ({{ selected.pendingSdiSalesRevenue | appCurrency }} inviate in attesa di esito SdI)
+            </span>
+          }
+          @if (selected.fallbackConstantsYear) {
+            <span class="fallback-note">
+              Aliquote e massimali proiettati sul {{ selected.fallbackConstantsYear }}
+            </span>
+          }
+        </div>
+        <div class="sim-controls">
+          <label for="sim-rev-input">Simula fatturato {{ selected.year }} (€)</label>
+          <div class="sim-input-row">
+            <input
+              id="sim-rev-input"
+              type="number"
+              min="0"
+              step="500"
+              [ngModel]="customRevenueInput()"
+              (ngModelChange)="customRevenueInput.set($event)"
+            />
+            <button type="button" class="btn-primary btn-sm" (click)="applyRevenueOverride()">
+              Simula
+            </button>
+            @if (hasYearOverride(selected.year)) {
+              <button type="button" class="btn-secondary btn-sm" (click)="clearSelectedYearOverride()">
+                Ripristina
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Statutory Regime Alerts -->
+      @if (selected.primary.immediateForfettario100kExit) {
+        <div class="statutory-alert alert-danger">
+          Superata la soglia di <strong>100.000 €</strong> nel {{ selected.year }}: uscita immediata retroattiva dal Regime Forfettario con tassazione IRPEF ordinaria nello stesso anno.
+        </div>
+      } @else if (selected.primary.exceedsForfettario85kCap) {
+        <div class="statutory-alert alert-warn">
+          Superata la soglia di <strong>85.000 €</strong> nel {{ selected.year }}: permanenza nel Forfettario per il {{ selected.year }}, ma passaggio obbligatorio al Regime Ordinario dal {{ selected.year + 1 }}.
+        </div>
+      }
+
+      <!-- KPI Breakdown for Selected Year -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <h3>Reddito Imponibile ({{ selected.year }})</h3>
+          <p class="stat-value">{{ selected.primary.taxableIncome | appCurrency }}</p>
+          <p class="stat-sub">
+            Su {{ selected.primary.grossRevenue | appCurrency }} di fatturato
+            @if (selected.primary.stampDutyRevenue > 0) {
+              (incl. {{ selected.primary.stampDutyRevenue | appCurrency }} bolli)
+            }
+            @if (selected.primary.profitabilityCoefficientPct !== null) {
+              · coeff. {{ selected.primary.profitabilityCoefficientPct }}%
+            }
+          </p>
+        </div>
+
+        <div class="stat-card">
+          <h3>Imposte ({{ selected.year }})</h3>
+          <p class="stat-value">{{ selected.primary.totalTax | appCurrency }}</p>
+          <p class="stat-sub">
+            @if (selected.primary.appliedFlatRatePct !== null && !selected.primary.immediateForfettario100kExit) {
+              Sostitutiva {{ selected.primary.appliedFlatRatePct }}%
+              @if (selected.primary.startupApplied) { (Startup) }
+            } @else {
+              IRPEF netta progressiva
+            }
+            · Effettiva {{ selected.primary.effectiveTaxRatePct }}%
+          </p>
+        </div>
+
+        <div class="stat-card">
+          <h3>Contributi INPS / Cassa</h3>
+          <p class="stat-value">{{ selected.primary.socialSecurityDue | appCurrency }}</p>
+          <p class="stat-sub">
+            @if (selected.primary.socialSecurityFixed > 0) {
+              Fissi {{ selected.primary.socialSecurityFixed | appCurrency }} + Var. {{ selected.primary.socialSecurityVariable | appCurrency }}
+            } @else {
+              Dedotti per cassa nel {{ selected.year }}: {{ selected.primary.deductedSocialSecurity | appCurrency }}
+            }
+          </p>
+        </div>
+
+        <div class="stat-card accent-card">
+          <h3>Netto Stimato ({{ selected.year }})</h3>
+          <p class="stat-value">{{ selected.primary.netAfterBurden | appCurrency }}</p>
+          <p class="stat-sub">
+            Carico totale {{ selected.primary.totalBurden | appCurrency }} ({{ selected.primary.effectiveBurdenRatePct }}%)
+          </p>
+        </div>
+      </div>
+
+      <!-- Saldo & Acconto + Selected Year F24 Schedule (Newest dates first) -->
+      <div class="details-two-col">
+        <section class="detail-card">
+          <h2>Saldo e Acconti Imposte ({{ selected.year }})</h2>
+          <dl class="kv-list">
+            <div class="kv-row">
+              <dt>Imposta totale di competenza {{ selected.year }}</dt>
+              <dd>{{ selected.primary.totalTax | appCurrency }}</dd>
+            </div>
+            <div class="kv-row">
+              <dt>Acconti e ritenute già scomputati</dt>
+              <dd>{{ selected.primary.advancesPaid | appCurrency }}</dd>
+            </div>
+            <div class="kv-row highlight-row">
+              <dt>
+                @if (selected.isForecastYear) {
+                  Saldo {{ selected.year }} (Giugno anno successivo)
+                } @else {
+                  Saldo {{ selected.year }} (Giugno {{ selected.year + 1 }})
+                }
+              </dt>
+              <dd>{{ selected.primary.balanceDue | appCurrency }}</dd>
+            </div>
+            @if (selected.primary.taxCredit > 0) {
+              <div class="kv-row">
+                <dt>Credito d’imposta eccedente</dt>
+                <dd class="diff-good">{{ selected.primary.taxCredit | appCurrency }}</dd>
+              </div>
+            }
+            <div class="kv-row">
+              <dt>
+                @if (selected.isForecastYear) {
+                  1° Acconto successivo (Giugno)
+                } @else {
+                  1° Acconto {{ selected.year + 1 }} (Giugno {{ selected.year + 1 }})
+                }
+              </dt>
+              <dd>{{ selected.primary.firstAdvanceInstallment | appCurrency }}</dd>
+            </div>
+            <div class="kv-row">
+              <dt>
+                @if (selected.isForecastYear) {
+                  2° / Unico Acconto successivo (Novembre)
+                } @else {
+                  2° / Unico Acconto {{ selected.year + 1 }} (Novembre {{ selected.year + 1 }})
+                }
+              </dt>
+              <dd>{{ selected.primary.secondAdvanceInstallment | appCurrency }}</dd>
+            </div>
+            @if (selected.primary.vatPaymentsDue > 0) {
+              <div class="kv-row">
+                <dt>Versamenti IVA periodici / annuali {{ selected.year }}</dt>
+                <dd>{{ selected.primary.vatPaymentsDue | appCurrency }}</dd>
+              </div>
+            }
+            @if (selected.primary.stampDutyAccrued > 0) {
+              <div class="kv-row">
+                <dt>Imposta di bollo virtuale maturata ({{ selected.year }})</dt>
+                <dd>{{ selected.primary.stampDutyAccrued | appCurrency }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+
+        <section class="detail-card">
+          <div class="f24-card-header">
+            <h2>
+              <lucide-icon [img]="icons.Calendar" [size]="18" />
+              Modelli F24 ({{ selected.year }})
+            </h2>
+            @if (selectedYearPaidF24().length > 0) {
+              <div class="mini-segmented" role="group" aria-label="Modalità scadenze F24 anno selezionato">
+                <button
+                  type="button"
+                  [class.active]="yearDetailF24Mode() === 'paid_in_year'"
+                  (click)="yearDetailF24Mode.set('paid_in_year')"
+                >
+                  Versati nel {{ selected.year }}
+                </button>
+                <button
+                  type="button"
+                  [class.active]="yearDetailF24Mode() === 'competence'"
+                  (click)="yearDetailF24Mode.set('competence')"
+                >
+                  Competenza {{ selected.year }}
+                </button>
+              </div>
+            }
+          </div>
+
+          @if (displayedSelectedYearF24().length === 0) {
+            <p class="empty-hint">Nessun versamento F24 previsto per il {{ selected.year }}.</p>
+          } @else {
+            <div class="f24-list">
+              @for (ev of displayedSelectedYearF24(); track ev.dueDate) {
+                <div class="f24-event">
+                  <div class="f24-event-head">
+                    <span class="f24-date">{{ formatDateIt(ev.dueDate) }}</span>
+                    <strong>{{ ev.totalAmount | appCurrency }}</strong>
+                  </div>
+                  <ul class="f24-items">
+                    @for (it of ev.items; track it.code + it.referenceYear + it.description) {
+                      <li>
+                        <span>
+                          <code class="f24-code">{{ it.code }} ({{ it.referenceYear }})</code>
+                          · {{ it.description }}
+                        </span>
+                        @if (it.creditAmount) {
+                          <strong>Credito {{ it.creditAmount | appCurrency }}</strong>
+                        } @else {
+                          <strong>{{ it.amount | appCurrency }}</strong>
+                        }
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+            </div>
+          }
+        </section>
+      </div>
+
+      <!-- INTERACTIVE PROFILE COMPARISON PLAYGROUND -->
+      <section class="comparison-card">
+        <div class="comparison-header">
+          <div>
+            <h2>
+              <lucide-icon [img]="icons.Scale" [size]="20" />
+              Prova e confronta altri profili (Simulatore)
+            </h2>
+            <p class="comparison-desc">
+              Simula cosa cambierebbe con un’altra gestione INPS, con il bonus -35% Commercianti/Artigiani o cambiando regime fiscale. Le prove restano solo in questa schermata e non modificano le tue impostazioni salvate.
+            </p>
+          </div>
+          @if (taxStore.comparisonEnabled()) {
+            <button type="button" class="btn-secondary btn-sm" (click)="taxStore.disableComparison()">
+              Chiudi confronto
+            </button>
+          }
+        </div>
+
+        <div class="preset-chips" role="group" aria-label="Scenari rapidi di confronto">
+          @for (preset of presets; track preset.id) {
+            <button type="button" class="preset-chip" (click)="applyPreset(preset)">
+              {{ preset.label }}
+            </button>
+          }
+        </div>
+
+        @if (taxStore.comparisonEnabled() && taxStore.comparisonProfile(); as compProfile) {
+          <div class="comparison-controls-grid">
+            <div class="form-group">
+              <label for="cmp-regime">Regime di confronto</label>
+              <select
+                id="cmp-regime"
+                [ngModel]="compProfile.regime"
+                (ngModelChange)="onComparisonRegimeChange($event)"
+              >
+                @for (opt of taxRegimeOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </div>
+
+            @if (compProfile.regime === 'flat_rate') {
+              <div class="form-group">
+                <label for="cmp-sector">Settore ATECO</label>
+                <select
+                  id="cmp-sector"
+                  [ngModel]="compProfile.atecoCode ?? compProfile.activitySector"
+                  (ngModelChange)="onComparisonSectorChange($event)"
+                >
+                  @if (compProfile.atecoCode; as code) {
+                    <option [value]="code">ATECO {{ code }}</option>
+                  }
+                  @for (opt of activitySectorOptions; track opt.value) {
+                    @if (opt.value !== 'custom') {
+                      <option [value]="opt.value">{{ opt.label }}</option>
+                    }
+                  }
+                </select>
+              </div>
+            } @else {
+              <div class="form-group">
+                <label for="cmp-vat">Periodicità IVA</label>
+                <select
+                  id="cmp-vat"
+                  [ngModel]="compProfile.vatPeriodicity"
+                  (ngModelChange)="onComparisonVatChange($event)"
+                >
+                  @for (opt of vatPeriodicityOptions; track opt.value) {
+                    <option [value]="opt.value">{{ opt.label }}</option>
+                  }
+                </select>
+              </div>
+            }
+
+            <div class="form-group">
+              <label for="cmp-fund">Gestione INPS / Cassa di confronto</label>
+              <select
+                id="cmp-fund"
+                [ngModel]="compProfile.socialSecurityFund"
+                (ngModelChange)="onComparisonFundChange($event)"
+              >
+                @for (opt of socialSecurityFundOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </div>
+
+            @if (isComparisonIvs()) {
+              <div class="form-group">
+                <label for="cmp-discount">Bonus / Sconto INPS IVS</label>
+                <select
+                  id="cmp-discount"
+                  [ngModel]="compProfile.inpsDiscount"
+                  (ngModelChange)="onComparisonDiscountChange($event)"
+                >
+                  @for (opt of inpsDiscountOptions; track opt.value) {
+                    <option [value]="opt.value">{{ opt.label }}</option>
+                  }
+                </select>
+              </div>
+            }
+
+            <div class="comparison-flags">
+              @if (compProfile.regime === 'flat_rate') {
+                <label class="inline-toggle">
+                  <input
+                    type="checkbox"
+                    [checked]="compProfile.startup"
+                    (change)="onComparisonStartupToggle($any($event.target).checked)"
+                  />
+                  <span>Startup 5%</span>
+                </label>
+              }
+              @if (compProfile.socialSecurityFund === 'inps_separate') {
+                <label class="inline-toggle">
+                  <input
+                    type="checkbox"
+                    [checked]="compProfile.otherMandatoryCoverage"
+                    (change)="onComparisonOtherCoverageToggle($any($event.target).checked)"
+                  />
+                  <span>Ridotta 24% (altra copertura)</span>
+                </label>
+              }
+            </div>
+          </div>
+
+          @if (selected.comparison && selected.delta; as d) {
+            <div
+              class="verdict-banner"
+              [class.verdict-saving]="d.savingsAmount > 0"
+              [class.verdict-extra]="d.extraCostAmount > 0"
+            >
+              @if (d.savingsAmount > 0) {
+                <strong>
+                  Nel {{ selected.year }} risparmieresti {{ d.savingsAmount | appCurrency }}
+                </strong>
+                <span>
+                  Passando da <em>{{ activeProfileSummary() }}</em> a <em>{{ comparisonProfileSummary() }}</em>, il carico complessivo scende da
+                  {{ selected.primary.totalBurden | appCurrency }} a {{ selected.comparison.totalBurden | appCurrency }}
+                  ({{ formatSignedDiff(d.netAfterBurdenDiff) }} sul netto).
+                </span>
+              } @else if (d.extraCostAmount > 0) {
+                <strong>
+                  Nel {{ selected.year }} pagheresti {{ d.extraCostAmount | appCurrency }} in più
+                </strong>
+                <span>
+                  Con <em>{{ comparisonProfileSummary() }}</em> il carico complessivo salirebbe da
+                  {{ selected.primary.totalBurden | appCurrency }} a {{ selected.comparison.totalBurden | appCurrency }}
+                  ({{ formatSignedDiff(d.netAfterBurdenDiff) }} sul netto).
+                </span>
+              } @else {
+                <strong>Carico complessivo invariato nel {{ selected.year }}</strong>
+                <span>Entrambi i profili producono {{ selected.primary.totalBurden | appCurrency }} di imposte e contributi.</span>
+              }
+            </div>
+
+            <div class="table-wrapper">
+              <table class="comparison-table">
+                <thead>
+                  <tr>
+                    <th>Voce ({{ selected.year }})</th>
+                    <th>Il tuo profilo</th>
+                    <th>Profilo di confronto</th>
+                    <th>Differenza</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Reddito imponibile</td>
+                    <td>{{ selected.primary.taxableIncome | appCurrency }}</td>
+                    <td>{{ selected.comparison.taxableIncome | appCurrency }}</td>
+                    <td>{{ formatSignedDiff(selected.comparison.taxableIncome - selected.primary.taxableIncome) }}</td>
+                  </tr>
+                  <tr>
+                    <td>Imposte (Sostitutiva / IRPEF)</td>
+                    <td>{{ selected.primary.totalTax | appCurrency }}</td>
+                    <td>{{ selected.comparison.totalTax | appCurrency }}</td>
+                    <td [class.diff-good]="d.incomeTaxDiff < 0" [class.diff-bad]="d.incomeTaxDiff > 0">
+                      {{ formatSignedDiff(d.incomeTaxDiff) }}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Contributi INPS / Cassa</td>
+                    <td>{{ selected.primary.socialSecurityDue | appCurrency }}</td>
+                    <td>{{ selected.comparison.socialSecurityDue | appCurrency }}</td>
+                    <td [class.diff-good]="d.socialSecurityDiff < 0" [class.diff-bad]="d.socialSecurityDiff > 0">
+                      {{ formatSignedDiff(d.socialSecurityDiff) }}
+                    </td>
+                  </tr>
+                  <tr class="summary-row">
+                    <td>Totale Tasse + Contributi</td>
+                    <td>{{ selected.primary.totalBurden | appCurrency }}</td>
+                    <td>{{ selected.comparison.totalBurden | appCurrency }}</td>
+                    <td [class.diff-good]="d.totalBurdenDiff < 0" [class.diff-bad]="d.totalBurdenDiff > 0">
+                      {{ formatSignedDiff(d.totalBurdenDiff) }}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Pressione effettiva totale</td>
+                    <td>{{ selected.primary.effectiveBurdenRatePct }}%</td>
+                    <td>{{ selected.comparison.effectiveBurdenRatePct }}%</td>
+                    <td [class.diff-good]="d.effectiveBurdenRateDiffPct < 0" [class.diff-bad]="d.effectiveBurdenRateDiffPct > 0">
+                      {{ d.effectiveBurdenRateDiffPct > 0 ? '+' : '' }}{{ d.effectiveBurdenRateDiffPct }}%
+                    </td>
+                  </tr>
+                  <tr class="summary-row">
+                    <td>Netto stimato rimanente</td>
+                    <td>{{ selected.primary.netAfterBurden | appCurrency }}</td>
+                    <td>{{ selected.comparison.netAfterBurden | appCurrency }}</td>
+                    <td [class.diff-good]="d.netAfterBurdenDiff > 0" [class.diff-bad]="d.netAfterBurdenDiff < 0">
+                      {{ formatSignedDiff(d.netAfterBurdenDiff) }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            @if (res.multiYearComparison; as multiDelta) {
+              <p class="multi-year-summary-note">
+                Su tutto l’arco analizzato ({{ res.years[res.years.length - 1]?.year }}–{{ res.nextYear }}):
+                @if (multiDelta.savingsAmount > 0) {
+                  risparmio cumulato stimato di <strong>{{ multiDelta.savingsAmount | appCurrency }}</strong>
+                } @else if (multiDelta.extraCostAmount > 0) {
+                  maggior costo cumulato stimato di <strong>{{ multiDelta.extraCostAmount | appCurrency }}</strong>
+                } @else {
+                  nessuna differenza cumulata
+                }
+                (Imposte {{ formatSignedDiff(multiDelta.incomeTaxDiff) }}, Contributi {{ formatSignedDiff(multiDelta.socialSecurityDiff) }}).
+              </p>
+            }
+          }
+        }
+      </section>
+
+      <!-- COMPLETE CHRONOLOGICAL F24 SCHEDULE & HISTORY TABLE (Last 10 years, collapsed by default) -->
+      <section class="detail-card multi-year-card">
+        <div class="f24-schedule-header">
+          <div>
+            <h2>
+              <lucide-icon [img]="icons.Calendar" [size]="19" />
+              Scadenzario e Storico Modelli F24 (date di pagamento)
+            </h2>
+            <p class="comparison-desc">
+              Scadenze F24 degli ultimi 10 anni ordinate dalle più recenti alle meno recenti. Clicca su un anno per aprire il dettaglio delle singole date di versamento.
+            </p>
+          </div>
+          <div class="f24-header-controls">
+            <div class="f24-totals-badges">
+              <span class="year-pill">Storico scaduto/versato: <strong>{{ f24Totals().paidPastTotal | appCurrency }}</strong></span>
+              <span class="year-pill pill-forecast">Scadenze future: <strong>{{ f24Totals().upcomingTotal | appCurrency }}</strong></span>
+            </div>
+            <select
+              class="f24-year-select"
+              aria-label="Filtra anno di pagamento F24"
+              [ngModel]="f24YearFilter()"
+              (ngModelChange)="onF24YearFilterChange($event)"
+            >
+              <option value="all">Ultimi 10 anni</option>
+              @for (grp of recentF24Schedules(); track grp.paymentYear) {
+                <option [value]="grp.paymentYear">{{ grp.paymentYear }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        @if (filteredF24Schedules().length === 0) {
+          <p class="empty-hint">Nessun modello F24 calcolato per il periodo selezionato.</p>
+        } @else {
+          <div class="table-wrapper">
+            <table class="comparison-table f24-master-table">
+              <thead>
+                <tr>
+                  <th>Anno / Scadenza</th>
+                  <th>Stato</th>
+                  <th class="text-right">Tassa Forfettaria</th>
+                  <th class="text-right" title="IRPEF, Imposta di bollo virtuale (2521-2524 / 2501) e altre imposte erariali">Erario</th>
+                  <th class="text-right">INPS</th>
+                  <th class="text-right">IVA / Regioni</th>
+                  <th class="text-right">Crediti compensati</th>
+                  <th>Dettaglio Codici F24</th>
+                  <th class="text-right">Totale F24</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (grp of filteredF24Schedules(); track grp.paymentYear) {
+                  @let expanded = isF24YearExpanded(grp.paymentYear);
+                  <tr
+                    class="f24-year-group-row clickable-row"
+                    [class.expanded]="expanded"
+                    (click)="toggleF24Year(grp.paymentYear)"
+                  >
+                    <td colspan="2">
+                      <button
+                        type="button"
+                        class="f24-year-toggle-btn"
+                        [attr.aria-expanded]="expanded"
+                        (click)="toggleF24Year(grp.paymentYear); $event.stopPropagation()"
+                      >
+                        <lucide-icon
+                          [img]="expanded ? icons.ChevronDown : icons.ChevronRight"
+                          [size]="16"
+                          class="f24-chevron"
+                        />
+                        <strong>{{ grp.paymentYear }}</strong>
+                      </button>
+                    </td>
+                    <td class="text-right">{{ grp.flatRateTaxTotal | appCurrency }}</td>
+                    <td class="text-right">{{ grp.irpefAndErarioTotal | appCurrency }}</td>
+                    <td class="text-right">{{ grp.inpsTotal | appCurrency }}</td>
+                    <td class="text-right">{{ (grp.vatTotal + grp.regioniTotal) | appCurrency }}</td>
+                    <td class="text-right">{{ (grp.creditTotal ?? 0) | appCurrency }}</td>
+                    <td></td>
+                    <td class="text-right"><strong>{{ grp.totalAmount | appCurrency }}</strong></td>
+                  </tr>
+                  @if (expanded) {
+                    @for (ev of grp.events; track ev.dueDate) {
+                      <tr class="f24-detail-row">
+                        <td class="f24-date-cell">{{ formatDateIt(ev.dueDate) }}</td>
+                        <td>
+                          @if (ev.isPastDue) {
+                            <span class="year-pill">Storico</span>
+                          } @else if (ev.totalAmount === 0) {
+                            <span class="year-pill">Saldo zero</span>
+                          } @else {
+                            <span class="year-pill pill-forecast">Da versare</span>
+                          }
+                        </td>
+                        <td class="text-right">
+                          {{ ev.flatRateTaxAmount > 0 ? (ev.flatRateTaxAmount | appCurrency) : '—' }}
+                        </td>
+                        <td class="text-right">
+                          {{ ev.irpefAndErarioAmount > 0 ? (ev.irpefAndErarioAmount | appCurrency) : '—' }}
+                        </td>
+                        <td class="text-right">
+                          {{ ev.inpsAmount > 0 ? (ev.inpsAmount | appCurrency) : '—' }}
+                        </td>
+                        <td class="text-right">
+                          {{ (ev.vatAmount + ev.regioniAmount) > 0 ? ((ev.vatAmount + ev.regioniAmount) | appCurrency) : '—' }}
+                        </td>
+                        <td class="text-right">{{ ev.creditAmount ? (ev.creditAmount | appCurrency) : '—' }}</td>
+                        <td>
+                          <div class="f24-inline-codes">
+                            @for (it of ev.items; track it.code + it.referenceYear + it.description) {
+                              <span class="f24-code-chip" [title]="it.description">
+                                <code>{{ it.code }}</code> ({{ it.referenceYear }})
+                                @if (it.creditAmount) {
+                                  credito {{ it.creditAmount | appCurrency }}
+                                } @else {
+                                  {{ it.amount | appCurrency }}
+                                }
+                              </span>
+                            }
+                          </div>
+                        </td>
+                        <td class="text-right"><strong>{{ ev.totalAmount | appCurrency }}</strong></td>
+                      </tr>
+                    }
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <!-- Historical & Forecast Multi-Year Summary Table (DESCENDING order: 2027 -> ... -> 2016) -->
+      <section class="detail-card multi-year-card">
+        <h2>Riepilogo per anno fiscale ({{ res.nextYear }} → {{ res.years[res.years.length - 1]?.year }})</h2>
+        <div class="table-wrapper">
+          <table class="comparison-table">
+            <thead>
+              <tr>
+                <th>Anno</th>
+                <th>Stato</th>
+                <th class="text-right">Fatturato</th>
+                <th class="text-right">Imponibile</th>
+                <th class="text-right">Imposte</th>
+                <th class="text-right">Contributi INPS / Cassa</th>
+                <th class="text-right">Totale Carico</th>
+                <th class="text-right">Netto Stimato</th>
+                @if (taxStore.comparisonEnabled()) {
+                  <th class="text-right">Δ Confronto</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (yr of res.years; track yr.year) {
+                <tr
+                  class="clickable-row"
+                  [class.active-table-row]="taxStore.selectedYear() === yr.year"
+                  (click)="selectYear(yr.year)"
+                >
+                  <td><strong>{{ yr.year }}</strong></td>
+                  <td>
+                    <span
+                      class="year-pill"
+                      [class.pill-forecast]="yr.isForecastYear"
+                      [class.pill-current]="yr.isCurrentYear"
+                    >
+                      {{ yearBadgeLabel(yr) }}
+                    </span>
+                  </td>
+                  <td class="text-right">{{ yr.primary.grossRevenue | appCurrency }}</td>
+                  <td class="text-right">{{ yr.primary.taxableIncome | appCurrency }}</td>
+                  <td class="text-right">{{ yr.primary.totalTax | appCurrency }}</td>
+                  <td class="text-right">{{ yr.primary.socialSecurityDue | appCurrency }}</td>
+                  <td class="text-right"><strong>{{ yr.primary.totalBurden | appCurrency }}</strong></td>
+                  <td class="text-right">{{ yr.primary.netAfterBurden | appCurrency }}</td>
+                  @if (taxStore.comparisonEnabled()) {
+                    <td
+                      class="text-right"
+                      [class.diff-good]="(yr.delta?.totalBurdenDiff ?? 0) < 0"
+                      [class.diff-bad]="(yr.delta?.totalBurdenDiff ?? 0) > 0"
+                    >
+                      {{ yr.delta ? formatSignedDiff(yr.delta.totalBurdenDiff) : '-' }}
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              @let totals = historicalCompetenceTotals();
+              <tr class="summary-row">
+                <td colspan="2"><strong>Totale storico + anno corrente</strong></td>
+                <td class="text-right">{{ totals.revenue | appCurrency }}</td>
+                <td class="text-right">{{ totals.taxable | appCurrency }}</td>
+                <td class="text-right">{{ totals.tax | appCurrency }}</td>
+                <td class="text-right">{{ totals.socialSecurity | appCurrency }}</td>
+                <td class="text-right"><strong>{{ totals.burden | appCurrency }}</strong></td>
+                <td class="text-right">{{ totals.net | appCurrency }}</td>
+                @if (taxStore.comparisonEnabled()) {
+                  <td></td>
+                }
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        @for (w of res.warnings; track w) {
+          <p class="warning-footnote">{{ w }}</p>
+        }
+      </section>
+    }
+  }
+</div>

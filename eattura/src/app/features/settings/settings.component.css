@@ -84,3 +84,35 @@ section > p {
 
 .settings > section:not(.appearance-section) { padding: 1.4rem; background: var(--glass-surface); border: 1px solid var(--glass-border); border-radius: 16px; box-shadow: var(--shadow-card); }
 .storage-box, .path-display { background: var(--surface-soft); border-color: var(--border); }
+
+.checkbox-group {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  margin-bottom: 0;
+  color: var(--text-primary);
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent);
+}
+
+.tax-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.tax-profile-actions a.btn-secondary {
+  text-decoration: none;
+}

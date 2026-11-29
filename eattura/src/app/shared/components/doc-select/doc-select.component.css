@@ -254,3 +254,29 @@
   font-size: 0.84rem;
   color: var(--text-muted);
 }
+
+.doc-search-inline {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.doc-search-inline .doc-search-input {
+  padding: 0.5rem 0.65rem;
+}
+
+.doc-selected-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin-top: 0.45rem;
+  color: var(--text-primary);
+  font-size: 0.88rem;
+}
+
+.doc-option-suffix {
+  flex-shrink: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}

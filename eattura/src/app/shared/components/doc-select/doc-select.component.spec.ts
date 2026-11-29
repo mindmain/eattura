@@ -106,6 +106,36 @@ describe("DocSelectComponent", () => {
     expect(rows[0].textContent).toContain("Regime forfettario o minimi");
   });
 
+  it("searches ATECO by undotted code or unaccented description and selects the full row", () => {
+    const fixture = TestBed.createComponent(DocSelectComponent);
+    fixture.componentRef.setInput("inlineSearch", true);
+    fixture.componentRef.setInput("inputId", "ateco");
+    fixture.componentRef.setInput("options", [
+      { value: "62.10.00", code: "62.10.00", label: "Attività di programmazione informatica", suffix: "67%" },
+      { value: "10.71.10", code: "10.71.10", label: "Produzione di pane", suffix: "40%" },
+    ]);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const search = element.querySelector<HTMLInputElement>("#ateco")!;
+    for (const query of ["621000", "62.10", "attivita informatica"]) {
+      search.value = query;
+      search.dispatchEvent(new Event("input"));
+      fixture.detectChanges();
+
+      const rows = element.querySelectorAll(".doc-option-row");
+      expect(rows).toHaveLength(1);
+      expect(rows[0].querySelector(".doc-code-badge")?.textContent).toBe("62.10.00");
+      expect(rows[0].querySelector(".doc-option-label")?.textContent).toBe("Attività di programmazione informatica");
+      expect(rows[0].querySelector(".doc-option-suffix")?.textContent).toBe("67%");
+    }
+
+    search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.currentValue()).toBe("62.10.00");
+    expect(element.querySelector(".doc-selected-summary")?.textContent).toContain("67%");
+  });
+
   it("supports keyboard navigation (ArrowDown, ArrowUp, Enter, Escape) and backdrop close", () => {
     const fixture = TestBed.createComponent(DocSelectComponent);
     fixture.componentRef.setInput("options", NATURA_OPTIONS.slice(0, 3));

@@ -84,4 +84,38 @@ describe("SettingsStore", () => {
     await store.openDataDir();
     expect(tauriMock.invoke).toHaveBeenCalledWith("open_data_directory");
   });
+
+  it("saveTaxProfile() salva il profilo fiscale preservando company e pec", async () => {
+    await store.load();
+    const taxProfile = {
+      regime: "flat_rate" as const,
+      activitySector: "professional" as const,
+      customProfitabilityPercent: null,
+      startup: false,
+      activityStartYear: 2023,
+      socialSecurityFund: "inps_merchants" as const,
+      inpsDiscount: "flat_rate_35_percent" as const,
+      otherMandatoryCoverage: false,
+      pre1996Seniority: false,
+      isaSubject: true,
+      vatPeriodicity: "exempt" as const,
+      autoDeductSocialSecurity: true,
+    };
+    tauriMock.invoke.mockResolvedValueOnce({
+      ...mockSettings,
+      tax_profile: taxProfile,
+    });
+
+    await store.saveTaxProfile(taxProfile);
+
+    expect(tauriMock.invoke).toHaveBeenCalledWith("update_settings", {
+      settings: {
+        company: mockSettings.company,
+        pec: mockSettings.pec,
+        tax_profile: taxProfile,
+      },
+    });
+    expect(store.taxProfile()?.socialSecurityFund).toBe("inps_merchants");
+    expect(store.isTaxProfileConfigured()).toBe(true);
+  });
 });

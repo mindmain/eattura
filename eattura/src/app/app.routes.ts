@@ -58,6 +58,13 @@ export const routes: Routes = [
         (m) => m.InvoiceFormComponent
       ),
   },
+  {
+    path: "taxes",
+    loadComponent: () =>
+      import("./features/taxes/taxes.component").then(
+        (m) => m.TaxesComponent
+      ),
+  },
   { path: "schedule", redirectTo: "dashboard", pathMatch: "full" },
   { path: "export", redirectTo: "dashboard", pathMatch: "full" },
   {

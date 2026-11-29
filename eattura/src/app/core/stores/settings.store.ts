@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { TauriService } from "../services/tauri.service";
 import type { ClientSummary } from "../models/client.model";
+import type { TaxProfileSettings } from "../models/tax.model";
 
 export interface CompanySettings {
   denominazione: string | null;
@@ -33,6 +34,7 @@ export interface PecSettings {
 export interface AppSettings {
   company: CompanySettings | null;
   pec: PecSettings | null;
+  tax_profile?: TaxProfileSettings | null;
 }
 
 @Injectable({ providedIn: "root" })
@@ -49,7 +51,9 @@ export class SettingsStore {
 
   readonly company = computed(() => this._settings()?.company ?? null);
   readonly pec = computed(() => this._settings()?.pec ?? null);
+  readonly taxProfile = computed(() => this._settings()?.tax_profile ?? null);
   readonly isCompanyConfigured = computed(() => !!this._settings()?.company?.id_codice);
+  readonly isTaxProfileConfigured = computed(() => !!this._settings()?.tax_profile);
 
   async load(force = false): Promise<AppSettings | null> {
     if (this._settings() !== null && !force) {
@@ -61,7 +65,7 @@ export class SettingsStore {
         this.tauri.invoke<AppSettings>("get_settings").catch(() => null),
         this.tauri.invoke<string>("get_data_directory").catch(() => ""),
       ]);
-      this._settings.set(res ?? { company: null, pec: null });
+      this._settings.set(res ?? { company: null, pec: null, tax_profile: null });
       if (dir) {
         this._dataDir.set(dir);
       }
@@ -77,6 +81,7 @@ export class SettingsStore {
       settings: {
         company,
         pec: current?.pec ?? null,
+        tax_profile: current?.tax_profile ?? null,
       },
     });
     this._settings.set(updated);
@@ -94,6 +99,19 @@ export class SettingsStore {
       settings: {
         company: current?.company ?? null,
         pec,
+        tax_profile: current?.tax_profile ?? null,
+      },
+    });
+    this._settings.set(updated);
+  }
+
+  async saveTaxProfile(taxProfile: TaxProfileSettings): Promise<void> {
+    const current = this._settings();
+    const updated = await this.tauri.invoke<AppSettings>("update_settings", {
+      settings: {
+        company: current?.company ?? null,
+        pec: current?.pec ?? null,
+        tax_profile: taxProfile,
       },
     });
     this._settings.set(updated);
