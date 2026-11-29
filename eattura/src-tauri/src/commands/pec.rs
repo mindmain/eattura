@@ -2128,6 +2128,7 @@ mod tests {
                     smtp_port: 465,
                     sdi_address: None,
                 }),
+                tax_profile: None,
             },
         )
         .await
@@ -2670,6 +2671,7 @@ mod tests {
                     smtp_port: config.smtp_port,
                     sdi_address: None,
                 }),
+                tax_profile: None,
             },
         )
         .await

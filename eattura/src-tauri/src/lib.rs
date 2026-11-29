@@ -166,6 +166,8 @@ pub fn run() {
             commands::payments::register_invoice_payment,
             commands::payments::get_invoice_payment_history,
             commands::payments::calculate_iva_liquidation,
+            commands::taxes::calculate_tax_forecast,
+            commands::taxes::list_ateco_activities,
         ])
         .run(tauri::generate_context!())
         .unwrap_or_else(|error| {

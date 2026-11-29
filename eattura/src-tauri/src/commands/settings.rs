@@ -4,14 +4,106 @@ use crate::state::TauriState;
 
 /// Application settings stored locally.
 ///
-/// Contains the user's company information (used as default cedente in invoices)
-/// and PEC credentials for SDI communication.
-#[derive(Debug, Serialize, Deserialize)]
+/// Contains the user's company information (used as default cedente in invoices),
+/// PEC credentials for SDI communication, and the local tax simulation profile.
+#[derive(Debug, Default, Serialize, Deserialize)]
 pub struct AppSettings {
     /// Company info (default invoice issuer).
     pub company: Option<CompanySettings>,
     /// PEC credentials for SDI.
     pub pec: Option<PecSettings>,
+    /// Local taxpayer profile used for on-demand tax forecasts and comparisons.
+    #[serde(default)]
+    pub tax_profile: Option<TaxProfileSettings>,
+}
+
+const fn default_true() -> bool {
+    true
+}
+
+fn default_tax_regime() -> String {
+    "flat_rate".to_string()
+}
+
+fn default_activity_sector() -> String {
+    "professional".to_string()
+}
+
+fn default_social_security_fund() -> String {
+    "inps_separate".to_string()
+}
+
+fn default_inps_discount() -> String {
+    "none".to_string()
+}
+
+fn default_vat_periodicity() -> String {
+    "exempt".to_string()
+}
+
+/// Taxpayer profile stored locally in `AppSettings` (never in Protobuf).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaxProfileSettings {
+    /// `"flat_rate"` (Regime Forfettario) or `"ordinary"` (Regime Ordinario IRPEF).
+    #[serde(default = "default_tax_regime")]
+    pub regime: String,
+    /// Official ATECO 2025 code selected in the local profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ateco_code: Option<String>,
+    /// Legacy sector key under `flat_rate` when no ATECO code was selected.
+    #[serde(default = "default_activity_sector")]
+    pub activity_sector: String,
+    /// Custom profitability percentage (`0..=100`) when `activity_sector == "custom"`.
+    #[serde(default)]
+    pub custom_profitability_percent: Option<f64>,
+    /// 5% startup substitute rate flag under `flat_rate`.
+    #[serde(default)]
+    pub startup: bool,
+    /// Optional calendar year the business started (5-year startup window check).
+    #[serde(default)]
+    pub activity_start_year: Option<i32>,
+    /// Enrolled social-security fund (`"inps_separate"`, `"inps_merchants"`, `"inps_artisans"`, Casse, or `"none"`).
+    #[serde(default = "default_social_security_fund")]
+    pub social_security_fund: String,
+    /// Mutually exclusive INPS IVS discount (`"none"`, `"flat_rate_35_percent"`, `"senior_over_65_fifty_percent"`, `"first_enrollment_2025_fifty_percent"`).
+    #[serde(default = "default_inps_discount")]
+    pub inps_discount: String,
+    /// Reduced 24% INPS Gestione Separata rate (concurrent mandatory coverage or pensioner).
+    #[serde(default)]
+    pub other_mandatory_coverage: bool,
+    /// Contribution seniority prior to 1996.
+    #[serde(default)]
+    pub pre_1996_seniority: bool,
+    /// Subject to ISA (`50% / 50%` June/November advance split).
+    #[serde(default)]
+    pub isa_subject: bool,
+    /// Periodic VAT liquidation regime (`"exempt"`, `"monthly"`, `"quarterly_by_option"`).
+    #[serde(default = "default_vat_periodicity")]
+    pub vat_periodicity: String,
+    /// Automatically deduct mandatory social-security contributions paid in cash across years.
+    #[serde(default = "default_true")]
+    pub auto_deduct_social_security: bool,
+}
+
+impl Default for TaxProfileSettings {
+    fn default() -> Self {
+        Self {
+            regime: default_tax_regime(),
+            ateco_code: None,
+            activity_sector: default_activity_sector(),
+            custom_profitability_percent: None,
+            startup: false,
+            activity_start_year: None,
+            social_security_fund: default_social_security_fund(),
+            inps_discount: default_inps_discount(),
+            other_mandatory_coverage: false,
+            pre_1996_seniority: false,
+            isa_subject: true,
+            vat_periodicity: default_vat_periodicity(),
+            auto_deduct_social_security: true,
+        }
+    }
 }
 
 /// Company information used as default cedente (invoice issuer).
@@ -85,10 +177,7 @@ pub async fn get_settings_store(store: &crate::storage::FileStore) -> Result<App
             let json: String = row.get("value");
             serde_json::from_str(&json).map_err(|e| e.to_string())
         }
-        None => Ok(AppSettings {
-            company: None,
-            pec: None,
-        }),
+        None => Ok(AppSettings::default()),
     }
 }
 
@@ -105,8 +194,15 @@ pub async fn update_settings(
 
 pub async fn update_settings_store(
     store: &crate::storage::FileStore,
-    settings: AppSettings,
+    mut settings: AppSettings,
 ) -> Result<AppSettings, String> {
+    if let Some(profile) = &mut settings.tax_profile
+        && let Some(code) = profile.ateco_code.as_deref()
+    {
+        let entry = super::taxes::operational_ateco(code)
+            .ok_or("Seleziona un codice ATECO 2025 completo dal catalogo.")?;
+        profile.ateco_code = Some(entry.code.into());
+    }
     let mut tx = store.begin().await?;
     if let Some(company) = &settings.company
         && company.id_paese.trim().eq_ignore_ascii_case("IT")
@@ -301,16 +397,48 @@ mod tests {
                 smtp_port: 465,
                 sdi_address: None,
             }),
+            tax_profile: Some(TaxProfileSettings {
+                regime: "flat_rate".to_string(),
+                ateco_code: Some("621000".into()),
+                activity_sector: "professional".to_string(),
+                custom_profitability_percent: None,
+                startup: true,
+                activity_start_year: Some(2025),
+                social_security_fund: "inps_merchants".to_string(),
+                inps_discount: "flat_rate_35_percent".to_string(),
+                other_mandatory_coverage: false,
+                pre_1996_seniority: false,
+                isa_subject: true,
+                vat_periodicity: "exempt".to_string(),
+                auto_deduct_social_security: true,
+            }),
         };
 
         let saved = update_settings_store(&store, settings).await.unwrap();
         assert_eq!(saved.company.as_ref().unwrap().comune, "Milano");
+        assert_eq!(
+            saved
+                .tax_profile
+                .as_ref()
+                .unwrap()
+                .social_security_fund
+                .as_str(),
+            "inps_merchants"
+        );
 
         // 3. Reload settings from disk
         let reloaded = get_settings_store(&store).await.unwrap();
+        assert_eq!(
+            reloaded.tax_profile.as_ref().unwrap().ateco_code.as_deref(),
+            Some("62.10.00")
+        );
         assert_eq!(reloaded.company.as_ref().unwrap().id_codice, "99988877769");
         assert_eq!(reloaded.pec.as_ref().unwrap().imap_host, "imaps.pec.it");
         assert_eq!(reloaded.pec.as_ref().unwrap().smtp_port, 465);
+        assert_eq!(
+            reloaded.tax_profile.as_ref().unwrap().inps_discount,
+            "flat_rate_35_percent"
+        );
         assert_eq!(
             reloaded.pec.as_ref().unwrap().sdi_recipient(),
             common::pec::SDI_PEC_ADDRESS
@@ -356,6 +484,7 @@ mod tests {
                 pec: None,
             }),
             pec: None,
+            tax_profile: None,
         };
 
         update_settings_store(&store, settings).await.unwrap();
