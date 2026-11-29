@@ -215,12 +215,24 @@
   color: #1d4ed8;
 }
 
+.table td.amount-income,
 .amount-income {
-  color: #2563eb;
+  color: #15803d;
   font-weight: 600;
 }
 
+.table td.amount-cost,
 .amount-cost {
   color: #dc2626;
   font-weight: 600;
+}
+
+:host-context([data-theme="dark"]) .table td.amount-income,
+:host-context([data-theme="dark"]) .amount-income {
+  color: #4ade80;
+}
+
+:host-context([data-theme="dark"]) .table td.amount-cost,
+:host-context([data-theme="dark"]) .amount-cost {
+  color: #f87171;
 }

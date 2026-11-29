@@ -464,6 +464,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
   :root[data-theme="dark"] .table { background: #121418; border-color: var(--border); }
   :root[data-theme="dark"] .table th { background: #1b1e24; color: var(--text-secondary); }
   :root[data-theme="dark"] .table td { background: transparent; color: var(--text-primary); }
+  :root[data-theme="dark"] .table td.amount-income { color: #4ade80; }
+  :root[data-theme="dark"] .table td.amount-cost { color: #f87171; }
   :root[data-theme="dark"] .table tbody tr:nth-child(even) { background: #171a1f; }
   :root[data-theme="dark"] .table tbody tr:hover { background: #24282f; }
 

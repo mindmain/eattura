@@ -109,11 +109,11 @@
 }
 
 .total-item.income .total-value {
-  color: #2563eb;
+  color: light-dark(#15803d, #4ade80);
 }
 
 .total-item.cost .total-value {
-  color: #dc2626;
+  color: light-dark(#dc2626, #f87171);
 }
 
 .pending-dot {

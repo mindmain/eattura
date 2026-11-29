@@ -183,4 +183,23 @@ describe("InvoiceListComponent", () => {
     expect(substatus).not.toBeNull();
     expect(substatus.textContent).toContain("Ricevuta da SdI · attesa RC");
   });
+
+  it("marks positive earnings with amount-income and negative expenses or credit notes with amount-cost", async () => {
+    const sale = makeInvoice("inv-sale", "delivered", "10");
+    const purchase: InvoiceSummary = {
+      ...makeInvoice("inv-purchase", "imported", "11"),
+      direction: "purchase",
+    };
+    const saleCreditNote: InvoiceSummary = {
+      ...makeInvoice("inv-nc", "delivered", "12"),
+      tipoDocumento: "TD04",
+      direction: "sale",
+    };
+
+    const { fixture } = await setup([sale, purchase, saleCreditNote]);
+    const rows = fixture.nativeElement.querySelectorAll("tbody tr");
+    expect(rows[0].querySelector(".amount-income")).not.toBeNull();
+    expect(rows[1].querySelector(".amount-cost")).not.toBeNull();
+    expect(rows[2].querySelector(".amount-cost")).not.toBeNull();
+  });
 });

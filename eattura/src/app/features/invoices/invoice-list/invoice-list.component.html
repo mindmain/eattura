@@ -143,12 +143,13 @@
           <td>{{ inv.tipoDocumento | tipoDocumento }}</td>
           <td>{{ inv.cedenteDenominazione }}</td>
           <td>{{ inv.cessionarioDenominazione }}</td>
+          @let signedAmt = calcSignedAmount(inv);
           <td
             class="text-right"
-            [class.amount-cost]="inv.direction === 'purchase'"
-            [class.amount-income]="inv.direction === 'sale'"
+            [class.amount-income]="signedAmt !== null ? signedAmt > 0 : inv.direction === 'sale'"
+            [class.amount-cost]="signedAmt !== null ? signedAmt < 0 : inv.direction === 'purchase'"
           >
-            {{ calcSignedAmount(inv) | appCurrency }}
+            {{ signedAmt | appCurrency }}
             @if (inv.totalCalculated) {
               <span title="Totale calcolato dai riepiloghi IVA: il campo totale non è presente nell'XML">*</span>
             }
