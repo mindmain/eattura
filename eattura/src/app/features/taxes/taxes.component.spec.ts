@@ -4,7 +4,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { TaxesComponent } from "./taxes.component";
 import { TaxService } from "../../core/services/tax.service";
-import { TaxStore } from "../../core/stores/tax.store";
+import { TaxStore, findUpcomingF24Payment } from "../../core/stores/tax.store";
 import { DEFAULT_TAX_PROFILE, type TaxForecastResponse } from "../../core/models/tax.model";
 
 function makeYear(year: number, isCurrentYear: boolean, isForecastYear: boolean) {
@@ -229,6 +229,24 @@ describe("TaxesComponent", () => {
       },
     });
     await TestBed.compileComponents();
+  });
+
+  it("reminds for the earliest positive net F24 from today through 14 days ahead", () => {
+    const schedule = mockResponse.f24PaymentSchedules[0];
+    const baseEvent = schedule.events[0];
+    const today = new Date(2026, 11, 20, 23, 45);
+    const boundary = { ...baseEvent, dueDate: "2027-01-03", totalAmount: 10 };
+    const dueToday = { ...baseEvent, dueDate: "2026-12-20", totalAmount: 1 };
+    const events = [
+      { ...baseEvent, dueDate: "2027-01-04", totalAmount: 10 },
+      { ...baseEvent, dueDate: "2026-12-19", totalAmount: 10 },
+      { ...baseEvent, dueDate: "2026-12-21", totalAmount: 0 },
+    ];
+
+    expect(findUpcomingF24Payment([{ ...schedule, events }], today)).toBeNull();
+    expect(findUpcomingF24Payment([{ ...schedule, events: [boundary, ...events] }], today)).toBe(boundary);
+    expect(findUpcomingF24Payment([{ ...schedule, events: [boundary, ...events, dueToday] }], today))
+      .toBe(dueToday);
   });
 
   it("renders disclaimer, descending years, collapsed 10-year F24 rows, and expands deadlines on click", async () => {

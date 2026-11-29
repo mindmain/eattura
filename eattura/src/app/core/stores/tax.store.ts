@@ -1,4 +1,6 @@
 import { Injectable, PendingTasks, computed, inject, signal } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { map, timer } from "rxjs";
 import { TaxService } from "../services/tax.service";
 import {
   DEFAULT_TAX_PROFILE,
@@ -8,6 +10,7 @@ import {
   type TaxForecastResponse,
   type TaxProfileSettings,
   type TaxYearForecastDto,
+  type UnifiedF24PaymentDto,
 } from "../models/tax.model";
 
 @Injectable({ providedIn: "root" })
@@ -21,6 +24,13 @@ export class TaxStore {
   private atecoRequest?: Promise<void>;
   readonly atecoActivities = this.ateco.asReadonly();
   readonly atecoError = this.atecoLoadFailed.asReadonly();
+
+  private savedForecastRequest?: Promise<TaxForecastResponse>;
+  private readonly savedSchedules = signal<F24PaymentYearSummaryDto[]>([]);
+  private readonly today = toSignal(timer(60_000, 60_000).pipe(map(() => new Date())), {
+    initialValue: new Date(),
+  });
+  readonly upcomingPayment = computed(() => findUpcomingF24Payment(this.savedSchedules(), this.today()));
 
   private readonly _response = signal<TaxForecastResponse | null>(null);
   private readonly _loading = signal<boolean>(false);
@@ -99,6 +109,46 @@ export class TaxStore {
     return this.atecoRequest;
   }
 
+  async refreshPaymentReminder(): Promise<void> {
+    const finish = this.pendingTasks.add();
+    try {
+      await this.calculateSavedForecast();
+    } catch {
+      // The forecast screen reports errors. The dashboard simply omits an unavailable estimate.
+    } finally {
+      finish();
+    }
+  }
+
+  refreshAfterProfileSave(): void {
+    this.savedForecastRequest = undefined;
+    this.savedSchedules.set([]);
+    void this.refreshPaymentReminder();
+    void this.refresh();
+  }
+
+  private calculateSavedForecast(): Promise<TaxForecastResponse> {
+    if (this.savedForecastRequest) return this.savedForecastRequest;
+
+    const request: Promise<TaxForecastResponse> = this.taxService.calculateForecast()
+      .then((response) => {
+        if (this.savedForecastRequest === request) {
+          this.savedSchedules.set(response.profileConfiguredInSettings ? response.f24PaymentSchedules : []);
+        }
+        return response;
+      })
+      .catch((error: unknown) => {
+        if (this.savedForecastRequest === request) this.savedSchedules.set([]);
+        throw error;
+      })
+      .finally(() => {
+        if (this.savedForecastRequest === request) this.savedForecastRequest = undefined;
+      });
+
+    this.savedForecastRequest = request;
+    return request;
+  }
+
   selectYear(year: number): void {
     this._selectedYear.set(year);
   }
@@ -113,11 +163,13 @@ export class TaxStore {
         this._comparisonEnabled() && this._comparisonProfile()
           ? this._comparisonProfile()
           : null;
-      const res = await this.taxService.calculateForecast({
-        comparisonProfile: comparison,
-        yearRevenueOverrides: this._yearRevenueOverrides(),
-        onlyConfirmedSdi: this._onlyConfirmedSdi(),
-      });
+      const res = await (comparison || this.hasAnyOverrides() || this._onlyConfirmedSdi()
+        ? this.taxService.calculateForecast({
+            comparisonProfile: comparison,
+            yearRevenueOverrides: this._yearRevenueOverrides(),
+            onlyConfirmedSdi: this._onlyConfirmedSdi(),
+          })
+        : this.calculateSavedForecast());
       if (revision !== this.forecastRevision) return;
       this._response.set(res);
       if (
@@ -221,4 +273,30 @@ export function normalizeProfile(profile: TaxProfileSettings): TaxProfileSetting
     next.otherMandatoryCoverage = false;
   }
   return next;
+}
+
+/** Pick the first positive payment due within 14 local calendar days, including today. */
+export function findUpcomingF24Payment(
+  schedules: readonly F24PaymentYearSummaryDto[],
+  today: Date,
+): UnifiedF24PaymentDto | null {
+  const start = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + 14);
+  const from = start.toISOString().slice(0, 10);
+  const through = end.toISOString().slice(0, 10);
+  let upcoming: UnifiedF24PaymentDto | null = null;
+  for (const { events } of schedules) {
+    for (const event of events) {
+      if (
+        event.totalAmount > 0 &&
+        event.dueDate >= from &&
+        event.dueDate <= through &&
+        (!upcoming || event.dueDate < upcoming.dueDate)
+      ) {
+        upcoming = event;
+      }
+    }
+  }
+  return upcoming;
 }

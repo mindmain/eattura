@@ -9,9 +9,12 @@ import {
   signal,
   viewChild,
 } from "@angular/core";
+import { DatePipe } from "@angular/common";
+import { isTauri } from "@tauri-apps/api/core";
 import { Router, RouterLink } from "@angular/router";
 import { Chart, registerables } from "chart.js";
 import { InvoiceStore } from "../../core/stores/invoice.store";
+import { TaxStore } from "../../core/stores/tax.store";
 import { ClientStore } from "../../core/stores/client.store";
 import { AppCurrencyPipe } from "../../shared/pipes/app-currency.pipe";
 import { ThemeService } from "../../core/services/theme.service";
@@ -37,7 +40,7 @@ const MONTH_LABELS = [
 @Component({
   selector: "app-dashboard",
   standalone: true,
-  imports: [RouterLink, AppCurrencyPipe],
+  imports: [RouterLink, AppCurrencyPipe, DatePipe],
   templateUrl: "./dashboard.component.html",
   styleUrl: "./dashboard.component.css",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,6 +49,7 @@ export class DashboardComponent implements OnDestroy {
   readonly invoiceStore = inject(InvoiceStore);
   readonly clientStore = inject(ClientStore);
   private router = inject(Router);
+  protected readonly taxStore = inject(TaxStore);
   private readonly theme = inject(ThemeService);
 
   readonly chartCanvas = viewChild<ElementRef<HTMLCanvasElement>>("yearChart");
@@ -155,6 +159,7 @@ export class DashboardComponent implements OnDestroy {
   });
 
   constructor() {
+    if (isTauri()) void this.taxStore.refreshPaymentReminder();
     // Initial data load
     void Promise.all([
       this.invoiceStore.loadAll(),

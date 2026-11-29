@@ -253,6 +253,7 @@ export class TaxesComponent implements OnInit {
 
   ngOnInit(): void {
     void this.taxStore.refresh();
+    void this.taxStore.refreshPaymentReminder();
   }
 
   selectYear(year: number): void {

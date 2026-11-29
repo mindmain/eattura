@@ -490,3 +490,22 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
   :root[data-theme="dark"] .badge-split { background: #342a17; color: #f8d59a; border-color: #554326; }
   :root[data-theme="dark"] .alert-mc { background: #332712; border-color: #92600e; }
 }
+
+.tax-payment-reminder {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  width: fit-content;
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  background: light-dark(#fff4d7, #34280f);
+  color: light-dark(#714900, #f3c974);
+  font-size: 0.88rem;
+}
+
+.tax-payment-dot {
+  flex: 0 0 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}

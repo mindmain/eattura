@@ -1,6 +1,16 @@
 <div class="dashboard">
   <h1>Dashboard</h1>
 
+  @if (taxStore.upcomingPayment(); as payment) {
+    <a routerLink="/taxes" class="tax-payment-reminder mt-2">
+      <span class="tax-payment-dot" aria-hidden="true"></span>
+      <span><strong>Prossima scadenza F24</strong> ·
+        <time [attr.datetime]="payment.dueDate">{{ payment.dueDate | date:'dd/MM/yyyy' }}</time>
+        · {{ payment.totalAmount | appCurrency }} stimati
+      </span>
+    </a>
+  }
+
   <div class="stats-grid">
     <div class="stat-card">
       <h3>Fatture Totali</h3>

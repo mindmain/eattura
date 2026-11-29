@@ -40,6 +40,16 @@
     </div>
   </div>
 
+  @if (taxStore.upcomingPayment(); as payment) {
+    <p class="tax-payment-reminder">
+      <span class="tax-payment-dot" aria-hidden="true"></span>
+      <span><strong>Prossima scadenza F24</strong> ·
+        <time [attr.datetime]="payment.dueDate">{{ formatDateIt(payment.dueDate) }}</time>
+        · {{ payment.totalAmount | appCurrency }} stimati
+      </span>
+    </p>
+  }
+
   @if (taxStore.error(); as err) {
     <div class="error-box" role="alert">{{ err }}</div>
   }

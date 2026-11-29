@@ -346,7 +346,7 @@ export class SettingsComponent implements OnInit {
 
     try {
       await this.settingsStore.saveTaxProfile(normalized);
-      void this.taxStore?.refresh();
+      this.taxStore?.refreshAfterProfileSave();
       this.notify.success("Profilo fiscale e previdenziale salvato");
     } catch (e) {
       console.error("saveTaxProfile failed:", e);
